@@ -6485,5 +6485,37 @@ label.tm-cu{display:inline-flex;align-items:center;gap:8px;margin:0;padding:3px 
 #tm-card .tm-pvc .btn.ghost{background:var(--gl-in);border:1px solid var(--gl-bd);box-shadow:inset 0 1px 0 var(--gl-hi)}
 @media(prefers-reduced-motion:reduce){.tm-sw{transition:none}}
 </style>
+<style id="glass-pure">
+/* ===== Glassmorphism MURNI: header (.hero) & Card ATM — kaca bening putih, tanpa campuran warna tema/gradien ===== */
+.hero,.atm-card{
+  background:linear-gradient(135deg,rgba(255,255,255,.46) 0%,rgba(255,255,255,.18) 50%,rgba(255,255,255,.30) 100%);
+  border:1px solid rgba(255,255,255,.65);
+  -webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);
+  box-shadow:0 8px 32px rgba(15,23,42,.14),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.25)}
+.hero{color:var(--tx)}
+.hero::before{background:radial-gradient(circle 130px at calc(100% - 70px) 100%,rgba(255,255,255,.28) 129px,transparent 130px)}
+/* teks & ikon header: gelap agar terbaca di atas kaca bening */
+.hero h2,.hero .wl-n,.hero .hero-rc #nakun .sh-ini{color:var(--tx)}
+.hero .wl-s{color:var(--mu)}
+.hero .hero-rc #tbtn,.hero .hero-rc #nusul,.hero .hero-rc #nbell,.hero .hero-rc #ninbox,.hero .hero-rc #nout,.hero .hero-rc #nmenu,.hero .hero-wl #rchip{
+  color:var(--tx);background:rgba(255,255,255,.38);border:1px solid rgba(255,255,255,.7);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.hero .hero-rc #nusul.on,.hero .hero-rc #ninbox.on{background:rgba(255,255,255,.85);color:var(--tx)}
+.hero .hero-rc #nakun{color:var(--tx);background:rgba(255,255,255,.38);border:2px solid rgba(255,255,255,.85);
+  box-shadow:0 6px 16px -6px rgba(15,23,42,.25),inset 0 1px 0 rgba(255,255,255,.8)}
+.hero .hero-rc #nakun:hover{box-shadow:0 8px 20px -6px rgba(15,23,42,.3),0 0 0 3px rgba(255,255,255,.4)}
+.hero .hero-rc #nakun:focus-visible{outline:2px solid var(--tx)}
+/* Card ATM */
+.atm-card{color:var(--tx)}
+.atm-card::before{background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.55),rgba(255,255,255,0) 70%)}
+.atm-card::after{border-color:rgba(255,255,255,.22)}
+.atm-value{text-shadow:none}
+.atm-lbl,.atm-brand span,.atm-go{opacity:.75}
+.atm-eye{color:var(--tx);background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.7)}
+.atm-eye:hover{background:rgba(255,255,255,.65)}
+.atm-card.neg .atm-value{color:var(--er)}
+@supports not ((backdrop-filter:blur(4px)) or (-webkit-backdrop-filter:blur(4px))){
+  .hero,.atm-card{background:rgba(255,255,255,.88)}}
+</style>
 </body>
 </html>
