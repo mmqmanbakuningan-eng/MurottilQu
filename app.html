@@ -6514,8 +6514,18 @@ label.tm-cu{display:inline-flex;align-items:center;gap:8px;margin:0;padding:3px 
 .atm-eye{color:var(--tx);background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.7)}
 .atm-eye:hover{background:rgba(255,255,255,.65)}
 .atm-card.neg .atm-value{color:var(--er)}
+/* Kartu diagram Pemasukan/Pengeluaran & Progress Graph (.pf-c) */
+.pf-c{
+  background:linear-gradient(135deg,rgba(255,255,255,.46) 0%,rgba(255,255,255,.18) 50%,rgba(255,255,255,.30) 100%);
+  border:1px solid rgba(255,255,255,.65);
+  -webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);
+  box-shadow:0 8px 32px rgba(15,23,42,.14),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.25)}
+.pf-c:hover{box-shadow:0 10px 36px rgba(15,23,42,.18),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.3)}
+.pf-ch{background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.7)}
+.pf-col{border-bottom-color:rgba(15,23,42,.14)}
+.cc-lg:hover{background:rgba(255,255,255,.5)}
 @supports not ((backdrop-filter:blur(4px)) or (-webkit-backdrop-filter:blur(4px))){
-  .hero,.atm-card{background:rgba(255,255,255,.88)}}
+  .hero,.atm-card,.pf-c{background:rgba(255,255,255,.88)}}
 </style>
 </body>
 </html>
