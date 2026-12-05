@@ -1825,7 +1825,7 @@ gsCall('login',null,w?{mode:'wali',nisn:$('ni').value}:{u:$('u').value,p:$('p').
 r=>{ld(-1);lw.remove();if(b)b.disabled=false;if(!r||!r.ok)return glAlert((r&&r.error)||'Gagal masuk. Periksa kembali data Anda.');
 TOKEN=r.data.token;apply(r.data.state);S.view=viewAwal(S.user.r);S.tab=tabAwal(S.user.r);tokSet(TOKEN);render();},
 x=>{ld(-1);lw.remove();if(b)b.disabled=false;glAlert((x&&x.message)||'Koneksi gagal');});}
-function doLogout(){HQI=-1;cancelPend();rpc('logout').catch(()=>{});TOKEN=null;S.user=null;S.view='dash';S.tab='dash';S.q='';S.fs='';S.fu='';S.ad='';S.sa=false;S.qt='';S.qk='';NLK='';ATC={};AN={};ANB='';ANE='';msReset();tokDel();WD=null;S.lm='staf';render();}
+function doLogout(){HQI=-1;HCC=null;HCCC={};HCCT++;HSAL=null;HSALF=false;cancelPend();rpc('logout').catch(()=>{});TOKEN=null;S.user=null;S.view='dash';S.tab='dash';S.q='';S.fs='';S.fu='';S.ad='';S.sa=false;S.qt='';S.qk='';NLK='';ATC={};AN={};ANB='';ANE='';msReset();tokDel();WD=null;S.lm='staf';render();}
 
 /* ===== About Me: foto profil (dipotong persegi, dikecilkan, disimpan sebagai JPEG) ===== */
 function fotoPilih(inp){
@@ -3013,17 +3013,43 @@ function kasLoad(){
   rpc('kasRekap',{bulan:k}).then(r=>{if(KASK===k){KAS=r.info;render(true);}}).catch(e=>toast(e.message,'er'));
 }
 function kasBulan(v){if(!v)return;S.kasb=v;KASK='';render(true);}
+const KAS_TABS=[['masuk','Pemasukan'],['keluar','Pengeluaran'],['arus','Arus kas']];
+function kasTab(k){S.kast=k;render(true);}
+/* buka Cashflow langsung di tab tertentu (dipakai kartu beranda) */
+function kasOpen(k){S.kast=k;go('kas');}
+/* rincian per kategori untuk satu jenis transaksi */
+function kasKat(j){
+  const m={};
+  KAS.rows.forEach(x=>{if(x.jenis!==j)return;const nm=String(x.kategori||'').trim()||'Lainnya',k=nm.toLowerCase();
+    const g=m[k]||(m[k]={n:nm,v:0,c:0});g.v+=x.jumlah;g.c++;});
+  const e=Object.keys(m).map(k=>m[k]).sort((a,b)=>b.v-a.v),tot=e.reduce((a,x)=>a+x.v,0);
+  if(!e.length)return '';
+  return `<div class="card ksk"><div class="ksk-h"><b>Per kategori</b><span class="mu">${e.length} kategori</span></div>`+
+    e.map((x,i)=>{const q=tot?x.v/tot*100:0,c=HCCP[i%HCCP.length];
+      return `<div class="ksk-r"><div class="ksk-t"><span class="dot" style="background:${c}"></span><span class="nm">${esc(x.n)}</span><span class="mu">${q<1?'<1':Math.round(q)}%</span><b>${rpH(x.v)}</b></div><div class="ksk-b"><i style="width:${Math.max(q,1.5).toFixed(1)}%;background:${c}"></i></div></div>`;}).join('')+`</div>`;
+}
 function vKas(){
   if(!S.kasb)S.kasb=YM();
   if(KASK!==S.kasb)kasLoad();
-  const w=keuTulis();
-  const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Cashflow</h2><div class="row"><input type="month" class="in" aria-label="Bulan" value="${S.kasb}" onchange="kasBulan(this.value)">${w?'<button type="button" class="btn pri ib" onclick="kasForm(\'\')" aria-label="Tambah transaksi" title="Tambah transaksi">'+ico('plus')+'</button>':''}</div></div>`;
-  if(!KAS)return head+`<div class="card">${lbar('Memuat cashflow…')}</div>`;
-  return head+`<div class="stats">${[['Saldo awal',KAS.saldoAwal,''],['Pemasukan',KAS.masuk,'ok'],['Pengeluaran',KAS.keluar,'er'],['Saldo akhir',KAS.saldoAkhir,'']].map(x=>`<div class="stat ${x[2]}"><b style="font-size:1.1rem">${rpH(x[1])}</b><span>${x[0]}</span></div>`).join('')}</div>`+
-  lwrap(KAS.rows.map((x,i)=>lcard({t:esc(x.ket),s:esc(x.tanggal)+(x.kategori?' · '+esc(x.kategori):'')+(x.otomatis?' · otomatis':''),r:'<b>'+(x.jenis==='masuk'?'+ ':'− ')+rpH(x.jumlah)+'</b>',c:chip('Saldo',rpH(x.saldo)),a:w&&!x.otomatis?ib('',`kasForm(${i})`,'edit','Ubah transaksi')+ib('del',`kasHapus(${i})`,'trash','Hapus transaksi'):''})),'Belum ada transaksi pada bulan ini.');
+  const w=keuTulis(),st=KAS_TABS.some(t=>t[0]===S.kast)?S.kast:'arus';
+  const add=st==='masuk'?'masuk':st==='keluar'?'keluar':'';
+  const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Cashflow</h2><div class="row">${w?'':'<span class="badge b-in">Hanya lihat</span>'}<input type="month" class="in" aria-label="Bulan" value="${S.kasb}" onchange="kasBulan(this.value)">${w?'<button type="button" class="btn pri ib" onclick="kasForm(\'\',\''+add+'\')" aria-label="Tambah transaksi" title="Tambah transaksi">'+ico('plus')+'</button>':''}</div></div>`;
+  const nav=`<div class="dnav dtabs" role="tablist" aria-label="Menu cashflow" style="margin:0 0 12px">${KAS_TABS.map(([k,l])=>`<button class="btn ${st===k?'pri':'ghost'}" role="tab" aria-selected="${st===k}" onclick="kasTab('${k}')">${l}</button>`).join('')}</div>`;
+  if(!KAS)return head+nav+`<div class="card">${lbar('Memuat cashflow…')}</div>`;
+  const stat=a=>`<div class="stats">${a.map(x=>`<div class="stat ${x[2]}"><b style="font-size:1.1rem">${x[1]}</b><span>${x[0]}</span></div>`).join('')}</div>`;
+  const acts=(x,i)=>w&&!x.otomatis?ib('',`kasForm(${i})`,'edit','Ubah transaksi')+ib('del',`kasHapus(${i})`,'trash','Hapus transaksi'):'';
+  const sub=x=>esc(x.tanggal)+(x.kategori?' · '+esc(x.kategori):'')+(x.otomatis?' · otomatis':'');
+  if(st==='arus')
+    return head+nav+stat([['Saldo awal',rpH(KAS.saldoAwal),''],['Pemasukan',rpH(KAS.masuk),'ok'],['Pengeluaran',rpH(KAS.keluar),'er'],['Saldo akhir',rpH(KAS.saldoAkhir),'']])+
+      lwrap(KAS.rows.map((x,i)=>lcard({t:esc(x.ket),s:sub(x),r:'<b>'+(x.jenis==='masuk'?'+ ':'− ')+rpH(x.jumlah)+'</b>',c:chip('Saldo',rpH(x.saldo)),a:acts(x,i)})),'Belum ada transaksi pada bulan ini.');
+  /* tab Pemasukan / Pengeluaran: hanya satu jenis, terbaru di atas */
+  const masuk=st==='masuk',list=KAS.rows.map((x,i)=>[x,i]).filter(o=>o[0].jenis===st).reverse();
+  return head+nav+stat([[masuk?'Total pemasukan':'Total pengeluaran',rpH(masuk?KAS.masuk:KAS.keluar),masuk?'ok':'er'],['Jumlah transaksi',String(list.length),'']])+kasKat(st)+
+    lwrap(list.map(o=>lcard({t:esc(o[0].ket),s:sub(o[0]),r:'<b>'+rpH(o[0].jumlah)+'</b>',a:acts(o[0],o[1])})),masuk?'Belum ada pemasukan pada bulan ini.':'Belum ada pengeluaran pada bulan ini.');
 }
-function kasForm(i){
-  const x=i===''?{id:'',tanggal:today(),jenis:'keluar',kategori:'',ket:'',jumlah:''}:KAS.rows[i];
+function kasForm(i,j){
+  if(!keuTulis())return toast('Hanya Admin dan Bendahara yang dapat mengubah data cashflow','er');
+  const x=i===''?{id:'',tanggal:today(),jenis:j==='masuk'?'masuk':'keluar',kategori:'',ket:'',jumlah:''}:KAS.rows[i];
   modal(x.id?'Ubah transaksi':'Tambah transaksi',
     `<label for="ks-j">Jenis</label><select id="ks-j" class="in"><option value="masuk" ${x.jenis==='masuk'?'selected':''}>Pemasukan</option><option value="keluar" ${x.jenis==='keluar'?'selected':''}>Pengeluaran</option></select>`+
     `<label for="ks-t">Tanggal</label><input type="date" id="ks-t" class="in" max="${today()}" value="${esc(x.tanggal)}">`+
@@ -3036,7 +3062,7 @@ function kasForm(i){
       closeM();run('kasSave',p,'Transaksi disimpan',()=>{KASK='';S.kasb=p.tanggal.slice(0,7);});
     }}]);
 }
-function kasHapus(i){const x=KAS.rows[i];confirmM('Hapus transaksi',x.ket+' ('+rpH(x.jumlah)+') akan dihapus.',()=>run('kasDel',{id:x.id},'Transaksi dihapus',()=>{KASK='';}));}
+function kasHapus(i){if(!keuTulis())return toast('Hanya Admin dan Bendahara yang dapat mengubah data cashflow','er');const x=KAS.rows[i];confirmM('Hapus transaksi',x.ket+' ('+rpH(x.jumlah)+') akan dihapus.',()=>run('kasDel',{id:x.id},'Transaksi dihapus',()=>{KASK='';}));}
 
 
 /* ===== Kelas & periode ajar ===== */
@@ -3540,9 +3566,19 @@ let HSAL=null,HSALF=false,HSALV=(()=>{try{return localStorage.getItem('hsv')==='
 const halOk=()=>!!S.user&&!S.user.mc;
 const halNeg=()=>HSALV&&typeof HSAL==='number'&&HSAL<0;
 const halTxt=()=>!HSALV?'Rp •••••••••':HSAL===null?'Memuat…':HSAL==='err'?'Gagal memuat':rpH(HSAL).replace('Rp','Rp ');
+/* ===== Beranda: data diagram (6 bulan terakhir) dari kasRekap, dimuat bersama saldo ===== */
+let HCC=null,HCCT=0,HCCI=0,HCCX=0,HCCC={};
+const HCCN=6,HCCPAD=12,HCCP=['#ff375f','#0a84ff','#30d158','#ff9f0a','#bf5af2','#64d2ff','#ffd60a','#5ac8fa'];
+function hccMonths(n){const d=new Date(),o=[];for(let i=n-1;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);o.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'));}return o;}
 function halLoad(){
   HSALF=true;
-  rpc('kasRekap',{bulan:YM()}).then(r=>{HSAL=r.info.saldoAkhir;halPaint();}).catch(()=>{HSAL='err';halPaint();});
+  const tk=++HCCT,cur=YM(),ms=hccMonths(HCCN);
+  /* bulan lampau di-cache 90 detik; bulan berjalan selalu diambil ulang */
+  const one=m=>{const c=HCCC[m];if(m!==cur&&c&&Date.now()-c.t<9e4)return Promise.resolve(c.d);
+    return rpc('kasRekap',{bulan:m}).then(r=>{const d=r.info||{};if(m!==cur)HCCC[m]={t:Date.now(),d};return d;});};
+  const pc=one(cur);
+  pc.then(d=>{HSAL=d.saldoAkhir;halPaint();}).catch(()=>{HSAL='err';halPaint();});
+  Promise.all(ms.map(m=>(m===cur?pc:one(m)).catch(()=>null))).then(a=>{if(tk!==HCCT)return;HCC={ms:ms,d:a};hccPaint();});
 }
 function halPaint(){
   const n=document.getElementById('hsn'),b=document.getElementById('hsb');
@@ -3556,16 +3592,121 @@ function halTog(ev){
   try{localStorage.setItem('hsv',HSALV?'1':'0');}catch(e){}
   halPaint();
 }
-function halCard(){
-  if(!halOk())return '';
-  if(!HSALF)halLoad();
+function halAtm(){
   const t=HSALV?'Sembunyikan saldo':'Tampilkan saldo';
-  return `<div class="atm-card${halNeg()?' neg':''}" id="atm" role="button" tabindex="0" onclick="go('kas')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();go('kas')}" aria-label="Saldo kas, buka Cashflow">`+
+  return `<div class="atm-card${halNeg()?' neg':''}" id="atm" role="button" tabindex="0" onclick="kasOpen('arus')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();kasOpen('arus')}" aria-label="Saldo kas, buka Arus kas">`+
     `<div class="atm-top"><div class="atm-brand"><b>${esc(CFG.nama||'')}</b><span>Saldo akhir bulan berjalan</span></div><i class="fa-solid fa-wifi atm-nfc" aria-hidden="true"></i></div>`+
     `<div class="atm-chip" aria-hidden="true"></div>`+
     `<div class="atm-mid"><div class="atm-lbl">Saldo Kas</div><div class="atm-value-row"><div class="atm-value" id="hsn">${halTxt()}</div><button type="button" id="hsb" class="atm-eye" onclick="halTog(event)" aria-label="${t}" title="${t}">${ico(HSALV?'eyeoff':'eye')}</button></div></div>`+
     `<div class="atm-foot"><div class="atm-holder">${esc(CFG.sek||CFG.nama||'')}</div><span class="atm-go">Cashflow ${ico('chevr')}</span></div></div>`;
 }
+/* Kartu ATM + diagram donat (pengeluaran) + diagram garis (pemasukan).
+   Desktop: tiga kolom sebaris. HP/tablet: satu baris yang bisa digeser (swipe) dari kartu ATM. */
+const HCCL=['Saldo','Pengeluaran','Pemasukan'];
+function halCard(){
+  if(!halOk())return '';
+  if(!HSALF)halLoad();
+  return `<div class="hcc" id="hcc"><div class="hcc-track" id="hcc-track">${halAtm()}`+
+    `<div class="pf-c hcc-c" id="hcc-dn" onclick="hccOpen(event,'keluar')">${hccDn()}</div><div class="pf-c hcc-c" id="hcc-ln" onclick="hccOpen(event,'masuk')">${hccLn()}</div></div>`+
+    `<div class="hcc-dots" id="hcc-dots" role="group" aria-label="Geser untuk melihat diagram">${HCCL.map((l,i)=>`<button type="button" class="hcc-dot${i===HCCI?' on':''}" onclick="hccGo(${i})" aria-label="${l}"></button>`).join('')}</div></div>`;
+}
+const hccDec=x=>x.toFixed(1).replace(/\.0$/,'').replace('.',',');
+function hccRp(n,bare){
+  n=+n||0;const a=Math.abs(n),sg=n<0?'-':'',p=bare?'':'Rp ';
+  if(a>=1e9)return sg+p+hccDec(a/1e9)+'M';
+  if(a>=1e6)return sg+p+hccDec(a/1e6)+'jt';
+  if(a>=1e3)return sg+p+Math.round(a/1e3)+'rb';
+  return sg+p+Math.round(a).toLocaleString('id-ID');
+}
+const hccHead=(ic,col,t,sub,k)=>`<div class="hcc-h"><div class="cc-title"><i class="fa-solid ${ic} cc-ic-${col}" aria-hidden="true"></i><b>${t}</b></div><div class="hcc-r"><span class="cc-sub">${esc(sub)}</span><button type="button" class="hcc-go" onclick="event.stopPropagation();kasOpen('${k}')" aria-label="Buka tab ${t} di Cashflow" title="Lihat data ${t}"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button></div></div>`;
+const hccMsg=(ic,m)=>`<div class="cc-empty"><i class="fa-solid ${ic}" aria-hidden="true"></i><span>${m}</span></div>`;
+const hccWait=()=>`<div class="mu ln-e">${lbar('Memuat data…')}</div>`;
+/* donat: pengeluaran bulan berjalan per kategori */
+function hccDn(){
+  const hd=hccHead('fa-chart-pie','pink','Pengeluaran','Per kategori','keluar');
+  if(!HCC)return hd+hccWait();
+  const d=HCC.d[HCC.d.length-1];
+  if(!d)return hd+hccMsg('fa-triangle-exclamation','Gagal memuat');
+  const mp={};
+  (d.rows||[]).forEach(x=>{if(x.jenis!=='keluar')return;const nm=String(x.kategori||'').trim()||'Lainnya',k=nm.toLowerCase();
+    (mp[k]||(mp[k]={n:nm,v:0})).v+=(+x.jumlah||0);});
+  const e=Object.keys(mp).map(k=>mp[k]).filter(x=>x.v>0).sort((a,b)=>b.v-a.v),tot=e.reduce((a,x)=>a+x.v,0),bl=bulanL(YM());
+  if(!e.length)return hd+`<div class="cc-val">Rp 0<span class="cc-vl">${esc(bl)}</span></div>`+hccMsg('fa-chart-pie','Belum ada pengeluaran bulan ini');
+  const R=44,G=e.length>1?1.2:0;let off=0,segs='';
+  const pct=v=>{const q=v/tot*100;return q<1?'<1%':Math.round(q)+'%';};
+  e.forEach((x,i)=>{
+    const p=x.v/tot*100,len=Math.max(p-G,.3),c=HCCP[i%HCCP.length],nm=x.n.length>13?x.n.slice(0,12)+'…':x.n;
+    segs+=`<g class="dn-seg" tabindex="0" role="img" aria-label="${esc(x.n+': '+hccRp(x.v)+' ('+pct(x.v)+')')}"><circle class="dn-arc" cx="60" cy="60" r="${R}" pathLength="100" stroke="${c}" stroke-dasharray="${len.toFixed(2)} ${(100-len).toFixed(2)}" stroke-dashoffset="${(-(off+G/2)).toFixed(2)}" transform="rotate(-90 60 60)"/>`+
+      `<g class="dn-ct"><circle cx="60" cy="60" r="33"/><text class="dn-c1" x="60" y="52" text-anchor="middle">${esc(nm)}</text><text class="dn-c2" x="60" y="65" text-anchor="middle">${esc(hccRp(x.v))}</text><text class="dn-c1" x="60" y="76" text-anchor="middle" style="fill:${c}">${pct(x.v)}</text></g></g>`;
+    off+=p;
+  });
+  const svg=`<svg class="dn-svg" viewBox="0 0 120 120" role="group" aria-label="${esc('Diagram donat pengeluaran per kategori, total '+hccRp(tot))}"><g><text class="dn-c1" x="60" y="56" text-anchor="middle">Total</text><text class="dn-c2" x="60" y="69" text-anchor="middle">${esc(hccRp(tot))}</text></g>${segs}</svg>`;
+  const lg=e.slice(0,4).map((x,i)=>`<div class="hcc-lg"><span class="dot" style="background:${HCCP[i%HCCP.length]}"></span><span class="nm">${esc(x.n)}</span><b>${pct(x.v)}</b></div>`).join('')+(e.length>4?`<div class="hcc-lg more">+${e.length-4} lainnya</div>`:'');
+  return hd+`<div class="cc-val">${esc(hccRp(tot))}<span class="cc-vl">${esc(bl)}</span></div><div class="hcc-bd">${svg}<div class="hcc-lgs">${lg}</div></div>`;
+}
+/* garis: tren pemasukan tiap bulan */
+function hccLn(){
+  const hd=hccHead('fa-arrow-trend-up','green','Pemasukan',HCCN+' bulan terakhir','masuk');
+  if(!HCC)return hd+hccWait();
+  const ms=HCC.ms,vals=HCC.d.map(d=>d?(+d.masuk||0):null),n=ms.length;
+  if(!vals.some(v=>v!==null))return hd+hccMsg('fa-triangle-exclamation','Gagal memuat');
+  if(!vals.some(v=>v>0))return hd+`<div class="cc-val">Rp 0<span class="cc-vl">${esc(bulanL(ms[n-1]))}</span></div>`+hccMsg('fa-chart-simple','Belum ada pemasukan');
+  const col='var(--ok,#16a34a)',W=300,H=108,pl=34,pr=10,pt=8,pb=20,iw=W-pl-pr,ih=H-pt-pb,base=H-pb;
+  const top=Math.max.apply(null,vals.map(v=>v||0)),pw=Math.pow(10,Math.floor(Math.log10(top))),f=top/pw;
+  const mx=(f<=2?2:f<=4?4:f<=6?6:f<=8?8:10)*pw;
+  const X=i=>pl+i*iw/(n-1),Y=v=>pt+(mx-v)/mx*ih;
+  let g='',lines='',areas='',xl='',pts='',seg=[];
+  [0,.5,1].forEach(q=>{const t=mx*q;g+=`<line class="ln-g" x1="${pl}" x2="${W-pr}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}"/><text class="ln-t" x="${pl-6}" y="${(Y(t)+3).toFixed(1)}" text-anchor="end">${esc(hccRp(t,true))}</text>`;});
+  const gid='hcl'+(++LNUID);
+  const flush=()=>{
+    if(seg.length>1){const P=seg.map(q=>[X(q[0]),Y(q[1])]),d=lnSmooth(P);
+      areas+=`<path class="ln-a" d="${d} L${P[P.length-1][0].toFixed(1)} ${base} L${P[0][0].toFixed(1)} ${base} Z" fill="url(#${gid})"/>`;
+      lines+=`<path class="ln-p ln-m" style="stroke:${col}" d="${d}"/>`;}
+    else if(seg.length===1)lines+=`<circle class="ln-iso" cx="${X(seg[0][0]).toFixed(1)}" cy="${Y(seg[0][1]).toFixed(1)}" r="3.5" fill="${col}"/>`;
+    seg=[];};
+  vals.forEach((v,i)=>{if(v===null)flush();else seg.push([i,v]);});flush();
+  const slot=iw/(n-1);let last=-1,prev=-1;
+  ms.forEach((m,i)=>{
+    const mm=m.split('-')[1],cx=X(i);
+    xl+=`<text class="ln-t" x="${cx.toFixed(1)}" y="${H-5}" text-anchor="middle">${BLN3[+mm-1]}</text>`;
+    const v=vals[i];if(v===null)return;
+    prev=last;last=i;
+    const cy=Y(v),ttl=bulanL(m),body='Pemasukan: '+rpH(v),tw=Math.max(ttl.length,body.length)*5.2+20,th=34,tx=Math.max(0,Math.min(W-tw,cx-tw/2)),ty=cy-th-10<0?cy+12:cy-th-10;
+    pts+=`<g class="ln-pt" tabindex="0" role="img" aria-label="${esc(ttl+' — '+body)}"><rect class="ln-hit" x="${(cx-slot/2).toFixed(1)}" y="${pt-8}" width="${slot.toFixed(1)}" height="${ih+16}"/><line class="ln-gl" x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${pt}" y2="${base}"/><circle class="ln-dot" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${col}"/><g class="ln-tt"><rect x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" width="${tw.toFixed(1)}" height="${th}" rx="10"/><text class="ln-t1" x="${(tx+10).toFixed(1)}" y="${(ty+14).toFixed(1)}">${esc(ttl)}</text><text class="ln-t2" x="${(tx+10).toFixed(1)}" y="${(ty+27).toFixed(1)}">${esc(body)}</text></g></g>`;
+  });
+  /* titik terakhir selalu terlihat */
+  const lv=vals[last],ld=`<circle class="ln-iso" cx="${X(last).toFixed(1)}" cy="${Y(lv).toFixed(1)}" r="3.5" fill="${col}"/>`;
+  let dl='';
+  if(prev>=0&&vals[prev]>0){const q=Math.round((lv-vals[prev])/vals[prev]*100);if(q)dl=`<span class="delta ${q>0?'up':'down'}">${q>0?'▲':'▼'} ${Math.abs(q)}%</span>`;}
+  const alt='Grafik garis pemasukan: '+ms.map((m,i)=>bulanL(m)+' '+(vals[i]===null?'tidak ada data':hccRp(vals[i]))).join(', ');
+  const svg=`<svg class="ln-svg" viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(alt)}"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${col};stop-opacity:.25"/><stop offset="1" style="stop-color:${col};stop-opacity:0"/></linearGradient></defs>${g}${areas}${lines}${ld}${xl}${pts}</svg>`;
+  return hd+`<div class="cc-val">${esc(hccRp(lv))}<span class="cc-vl">${esc(bulanL(ms[last]))}</span>${dl}</div><div class="hcc-bd">${svg}</div>`;
+}
+/* semua role boleh membuka data Cashflow (hanya-baca); sentuhan pada segmen/titik hanya menampilkan tooltip */
+function hccOpen(ev,k){const t=ev&&ev.target;if(t&&t.closest&&t.closest('.dn-seg,.ln-pt'))return;kasOpen(k||'arus');}
+function hccPaint(){
+  const a=document.getElementById('hcc-dn'),b=document.getElementById('hcc-ln');
+  if(a)a.innerHTML=hccDn();if(b)b.innerHTML=hccLn();
+}
+/* penunjuk titik & geser: dots mengikuti posisi scroll */
+function hccDots(){
+  const t=document.getElementById('hcc-track');if(!t)return;
+  const s=[].slice.call(t.children).filter(e=>e.id!=='x');let i=0,b=1e9;
+  if(t.scrollLeft+t.clientWidth>=t.scrollWidth-4)i=s.length-1;
+  else s.forEach((e,k)=>{const d=Math.abs(e.offsetLeft-HCCPAD-t.scrollLeft);if(d<b){b=d;i=k;}});
+  HCCI=i;HCCX=t.scrollLeft;
+  document.querySelectorAll('#hcc-dots .hcc-dot').forEach((d,k)=>d.classList.toggle('on',k===i));
+}
+function hccGo(i){
+  const t=document.getElementById('hcc-track');if(!t||!t.children[i])return;
+  t.scrollTo({left:t.children[i].offsetLeft-HCCPAD,behavior:'smooth'});
+}
+function hccRestore(keep){
+  const t=document.getElementById('hcc-track');
+  if(!keep){HCCI=0;HCCX=0;return;}
+  if(t&&HCCX)t.scrollLeft=HCCX;
+}
+document.addEventListener('scroll',e=>{if(e.target&&e.target.id==='hcc-track')hccDots();},true);
 function vHome(){
   if(S.user.mc)return vUstadz();
   const nav=navItems().filter(n=>n.k!=='dbd'&&n.k!=='usulan'&&n.k!=='inbox');
@@ -5434,7 +5575,7 @@ function render(keep){
         :vHome())
       :S.user.r==='WALIMURID'?vWali()
       :vAdmin());
-    heroIns();heroAv();abFit();
+    heroIns();heroAv();abFit();hccRestore(keep===true);
   }
   renderSb();
   dtabFocus();
@@ -5960,6 +6101,71 @@ body:not(.has-sb)::before{content:"";position:fixed;inset:0;z-index:-1;pointer-e
 .pf-v{font-size:.7rem;font-weight:600;color:#1d1d1f}
 .pf-l{font-size:.65rem;color:#86868b;font-weight:500}
 @media(max-width:380px){.pf-c{padding:14px 12px 10px;border-radius:20px}.cc-val{font-size:1.2rem}.pf-col{height:110px}}
+</style>
+<style id="home-cc">
+/* ===== Beranda: kartu ATM + diagram donat (pengeluaran) + diagram garis (pemasukan) ===== */
+.hcc{container-type:inline-size;margin:0}
+.hcc-track{position:relative;display:flex;gap:14px;align-items:flex-start;overflow-x:auto;overflow-y:hidden;
+  scroll-snap-type:x mandatory;scroll-padding-inline:12px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none;
+  padding:4px 12px 52px;margin:-4px -12px -34px}
+.hcc-track::-webkit-scrollbar{display:none}
+.hcc-track>*{flex:0 0 min(400px,86%);min-width:0;scroll-snap-align:start;margin:0!important;max-width:none}
+.hcc-dots{display:flex;justify-content:center;gap:6px;margin:-8px 0 14px}
+.hcc-dot{position:relative;width:7px;height:7px;padding:0;border:0;border-radius:99px;cursor:pointer;
+  background:rgba(15,28,63,.22);transition:width .2s,background .2s;-webkit-tap-highlight-color:transparent}
+.hcc-dot::after{content:"";position:absolute;inset:-9px -4px}
+.hcc-dot.on{width:18px;background:var(--pr)}
+/* kartu grafik: tinggi sama dengan kartu ATM (rasio 1.586:1) */
+.hcc-c{aspect-ratio:1.586/1;min-height:190px;padding:13px 14px 10px;border-radius:20px;display:flex;flex-direction:column;gap:2px}
+.hcc-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hcc-h .cc-sub{margin:0;white-space:nowrap}
+.hcc-c{cursor:pointer;transition:transform .2s,box-shadow .2s;-webkit-tap-highlight-color:transparent}
+.hcc-c:active{transform:scale(.98)}
+.hcc-r{display:flex;align-items:center;gap:4px;min-width:0}
+.hcc-go{position:relative;flex:none;width:22px;height:22px;padding:0;border:0;border-radius:50%;background:transparent;color:#86868b;font-size:.7rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.hcc-go::after{content:"";position:absolute;inset:-8px}
+.hcc-go:hover{background:#f2f2f7}.hcc-go:focus-visible{outline:2px solid var(--pr);outline-offset:1px}
+.hcc-c .cc-val{margin-top:4px;font-size:1.25rem}
+.hcc-bd{flex:1;min-height:0;display:flex;align-items:center;gap:10px;margin-top:4px}
+.hcc-c .cc-empty,.hcc-c .ln-e{min-height:0;flex:1}
+.hcc-c .ln-svg{width:100%;height:auto;max-height:100%}
+/* donat */
+.dn-svg{flex:none;display:block;width:100px;height:100px;overflow:visible}
+.dn-arc{fill:none;stroke-width:15;transition:stroke-width .15s}
+.dn-seg{outline:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dn-seg:hover .dn-arc,.dn-seg:focus .dn-arc{stroke-width:19}
+.dn-ct{opacity:0;pointer-events:none;transition:opacity .12s}
+.dn-seg:hover .dn-ct,.dn-seg:focus .dn-ct{opacity:1}
+.dn-ct circle{fill:var(--card,#fff)}
+.dn-c1{fill:#86868b;font-size:8px;font-weight:600}
+.dn-c2{fill:#1d1d1f;font-size:10.5px;font-weight:700}
+.hcc-lgs{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.hcc-lg{display:flex;align-items:center;gap:6px;font-size:.66rem;font-weight:500;color:#6e6e73;min-width:0}
+.hcc-lg .dot{width:8px;height:8px;border-radius:3px;flex:none}
+.hcc-lg .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hcc-lg b{font-weight:700;color:#1d1d1f;font-variant-numeric:tabular-nums}
+.hcc-lg.more{color:#86868b;padding-left:14px}
+/* Cashflow: rincian per kategori */
+.ksk{margin-top:12px;padding:14px 16px}
+.ksk-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;font-size:.9rem}
+.ksk-h .mu{font-size:.72rem}
+.ksk-r{margin-top:10px}
+.ksk-t{display:flex;align-items:center;gap:8px;font-size:.82rem;min-width:0}
+.ksk-t .dot{width:9px;height:9px;border-radius:3px;flex:none}
+.ksk-t .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.ksk-t .mu{font-size:.72rem;flex:none}
+.ksk-t b{flex:none;font-variant-numeric:tabular-nums}
+.ksk-b{height:6px;border-radius:99px;background:color-mix(in srgb,var(--mu) 14%,transparent);margin-top:5px;overflow:hidden}
+.ksk-b i{display:block;height:100%;border-radius:99px}
+@media(max-width:380px){.hcc-c{padding:12px 12px 9px}.hcc-c .cc-val{font-size:1.1rem}.dn-svg{width:92px;height:92px}}
+/* layar lebar: tiga kolom sebaris, tanpa geser */
+@container (min-width:1000px){
+  .hcc-track{display:grid;grid-template-columns:400px minmax(0,.9fr) minmax(0,1.1fr);gap:14px;overflow:visible;scroll-snap-type:none;padding:0;margin:0 0 18px;align-items:start}
+  .hcc-track>*{flex:none}
+  .hcc-track>.hcc-c{aspect-ratio:auto;height:calc(400px/1.586);padding:16px 18px 14px}
+  .hcc-dots{display:none}
+  .dn-svg{width:124px;height:124px}
+}
 </style>
 <style id="hero-avatar">
 /* Foto profil di header: tampil lagi & membuka About Me */
