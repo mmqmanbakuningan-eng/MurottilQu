@@ -1059,8 +1059,8 @@ function installApp(){
 const K=(...a)=>a.join('|'),$=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hasOwn=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
-const ROLE_L={USTADZ:'Ustadz',ADMIN:'Admin Operator',KURIKULUM:'Admin Kurikulum',TU:'Admin Tata Usaha',PIMPINAN:'Pimpinan',WALIKELAS:'Wali Kelas',WALIMURID:'Wali Murid'};
-const PWD={USTADZ:'123456',PIMPINAN:'123456',KURIKULUM:'123456',TU:'123456',WALIKELAS:'123456'};
+const ROLE_L={USTADZ:'Ustadz',ADMIN:'Admin Operator',KURIKULUM:'Admin Kurikulum',TU:'Admin Tata Usaha',PIMPINAN:'Pimpinan',WALIKELAS:'Wali Kelas',WALIMURID:'Wali Murid',BENDAHARA:'Bendahara'};
+const PWD={USTADZ:'123456',PIMPINAN:'123456',KURIKULUM:'123456',TU:'123456',WALIKELAS:'123456',BENDAHARA:'123456'};
 const canAbs=r=>r==='ADMIN'||r==='TU';
 const tabAwal=r=>r==='WALIMURID'?'dash':'dbd';
 const viewAwal=r=>r==='WALIMURID'?'dash':'dbd';
@@ -1074,6 +1074,9 @@ function tabsFor(r){
   if(r==='ADMIN'||r==='KURIKULUM'||r==='PIMPINAN')o.push({k:'absmapel',l:'Absen santri',i:'checksq',g:ABS});
   if(r==='ADMIN'||r==='KURIKULUM'||r==='PIMPINAN')o.push({k:'nilai',l:'Nilai santri',i:'edit',g:NIL});
   if(r==='ADMIN'||r==='KURIKULUM'||r==='TU')o.push({k:'nilaimgr',l:'Kelola penilaian',i:'list',g:NIL});
+  if(r==='ADMIN'||r==='KURIKULUM')o.push({k:'periode',l:'Kelas & periode',i:'cal',g:NIL});
+  if(r==='ADMIN'||r==='BENDAHARA'||r==='PIMPINAN')o.push({k:'infaq',l:'Infaq',i:'users',g:'Bendahara'},{k:'kas',l:'Cashflow',i:'list',g:'Bendahara'});
+  if(r==='ADMIN')o.push({k:'hariefektif',l:'Hari efektif',i:'cal',g:SET});
   if(r==='KURIKULUM')o.push({k:'pengkur',l:'Pengaturan',i:'gear',g:SET});
   if(r==='TU')o.push({k:'santri',l:'Daftar santri',i:'users',g:SET});
   if(r==='ADMIN')o.push({k:'pengaturan',l:'Pengaturan aplikasi',i:'gear',g:SET},{k:'user',l:'Master user',i:'user',g:SET},{k:'santri',l:'Daftar santri',i:'users',g:SET},{k:'kop',l:'Pengaturan kop',i:'tpl',g:SET},{k:'log',l:'Log aktivitas',i:'log',g:SET});
@@ -1082,7 +1085,7 @@ function tabsFor(r){
 const roleBadge=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean).map(r=>`<span class="badge ${r==='USTADZ'?'b-ok':r==='PIMPINAN'||r==='WALIKELAS'?'b-wa':'b-er'}">${ROLE_L[r]||r}</span>`).join(' ');
 const rsOf=g=>g.rs&&g.rs.length?g.rs:[g.r];
 const hasR=(g,r)=>rsOf(g).indexOf(r)>=0;
-const ROLE_PICK=['USTADZ','PIMPINAN','KURIKULUM','TU','WALIKELAS'];
+const ROLE_PICK=['USTADZ','PIMPINAN','KURIKULUM','TU','WALIKELAS','BENDAHARA'];
 const sdBadge=g=>g.sd==='diganti'?'<span class="badge b-ok">Sudah diganti</span>':g.sd==='admin'?'<span class="badge b-er">Ditetapkan admin</span>':'<span class="badge b-wa">Default</span>';
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 let P=[],G=[],LG=[],JD={},AB={},MP=[],SW=[],NS='',NL={},NLK='',NJ=null,TOKEN=null,pend=0;
@@ -1179,7 +1182,6 @@ function navItems(){
     const d=WD||{};
     return[
       {k:'dash',l:'Ringkasan anak',i:'home',on:S.tab==='dash'},
-      {k:'wjdw',l:'Jadwal pelajaran',i:'cal',on:S.tab==='wjdw'},
       {k:'wnilai',l:'Nilai',i:'edit',on:S.tab==='wnilai'},
       {k:'wabs',l:'Absensi',i:'chk',on:S.tab==='wabs'}
     ];
@@ -1412,13 +1414,14 @@ const NAVP={
   abs:{l:'Absensi',i:'chk',pl:'Absensi ustadz'},
   mat:{l:'Materi & soal',i:'book'},
   nil:{l:'Penilaian santri',i:'edit'},
-  set:{l:'Pengaturan',i:'gear'}
+  set:{l:'Pengaturan',i:'gear'},
+  keu:{l:'Bendahara',i:'list'}
 };
 const NAVK={
   absen:'abs',jadwal:'abs',rekapabs:'abs',absmapel:'abs',
   soal:'mat',pengmateri:'mat',
   nilai:'nil',nilaimgr:'nil',
-  pengaturan:'set',pengkur:'set',user:'set',santri:'set',kop:'set',log:'set'
+  periode:'nil',infaq:'keu',kas:'keu',hariefektif:'set',pengaturan:'set',pengkur:'set',user:'set',santri:'set',kop:'set',log:'set'
 };
 let NVO=[],NVL='';
 function nvSave(){try{localStorage.setItem('er-nvo',JSON.stringify(NVO));}catch(_){}}
@@ -1523,7 +1526,7 @@ function switchRole(r){
   rpc('state').then(()=>{svEnd(true);render();}).catch(e=>{svEnd(false);toast(e.message,'er');render();});
 }
 function go(k){
-  cancelPend();if(k!=='kop')KED=null;
+  cancelPend();if(k!=='kop')KED=null;HED=null;PED=null;IFQK='';KASK='';
     if(k==='soal'){SUL=null;SQS=null;}
   if(k==='rklap'||(k==='dbd'&&homeRk())){S.dt='';RAG=null;RAGB=false;AGR=null;AGRB=false;AKL=null;AKR=null;S.akc='';AKP=null;AKPB=false;AKSP=null;AKSPB=false;PRK=null;PRKB=false;SRK=null;SRKB=false;S.rkq='';S.rks='';}
   if(k==='absmapel'){AML=null;AMR=null;AMK=null;S.amd='';}
@@ -1543,8 +1546,10 @@ try{if(localStorage.getItem('er-sbmini')==='1')document.body.classList.add('sb-m
 function apply(s){
   if(!s) return;
   WD=s.WD||null;
+  if(s.HE)HE=s.HE;
+  PAD=s.PA||null;
   P=s.P||[]; G=s.G||[]; LG=s.LG||[]; JD=s.JD||{}; AB=s.AB||{};
-  MP=s.MP||[]; SW=s.SW||[]; NS=s.NS||''; NJ=s.NJ&&(Array.isArray(s.NJ)?s.NJ.length:(s.NJ.W||s.NJ.U))?s.NJ:null;
+  MP=s.MP||[];if(S.ami&&!MP.some(m=>m.id===S.ami)){S.ami='';S.am='';S.ak='';AML=null;AMR=null;AMK=null;} SW=s.SW||[]; NS=s.NS||''; NJ=s.NJ&&(Array.isArray(s.NJ)?s.NJ.length:(s.NJ.W||s.NJ.U))?s.NJ:null;
   KOPS=Array.isArray(s.KOPS)?s.KOPS:[];
   NT=Array.isArray(s.NT)?s.NT:[];NTA=Array.isArray(s.NTA)?s.NTA:[];if(s.CFG)applyCfg(s.CFG);
   S.user=s.user||null;
@@ -1575,13 +1580,13 @@ function lbar(t){
 function expired(m){if(/Sesi berakhir/.test(m)){TOKEN=null;S.user=null;tokDel();closeM(true);render();}}
 // ===== Koneksi ke backend Apps Script (Web App) =====
 // Ganti dengan URL deployment Web App Anda (berakhiran /exec)
-const API_URL='https://script.google.com/macros/s/AKfycbwQU_H_LzD1nrjyMfxHGUGAFz8lTYvLsvpGzZFsyfREAZtFPZ1OFZiWQu1vomjquwklFg/exec';
+const API_URL='https://script.google.com/macros/s/AKfycbwWfHmhkrbytTLnwaKLZB2bO2NCiiRJ3rHdKoRcsyVaPAO9Irwxn93p4pO6MtbPzgB3bw/exec';
 function gsCall(action,token,p){
   // text/plain = "simple request", jadi tidak memicu preflight CORS (Apps Script tidak mendukung OPTIONS)
   return fetch(API_URL,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:action,token:token||null,p:p||{}})})
     .then(res=>{if(!res.ok)throw new Error('Koneksi gagal ('+res.status+')');lpBump(70);return res.json();}).then(d=>{lpBump(90);return d;});
 }
-const SVW={};"fotoSimpan paJenisSave paJenisDel savePA delPA soJenisSave soJenisDel soUSave soUDel soUGabung absMapelSave ubahAkun returnDraft setPeriode addPeriode deletePeriode saveJadwal saveAbsensi saveKop delKop setKopUtama saveCfg saveNt delNt saveUser resetUsername resetUsernameMassal resetSandiMassal resetSandi delUser importUstadz saveNilai saveJenisNilai saveMapel importMapel delMapel jadwalCfgSave jadwalMapelSave importSantri saveSantri delSantri delKelas".split(' ').forEach(x=>{SVW[x]=1;});
+const SVW={};"paSave paAktifkan paDel paBulanSave heSave infaqAturSave infaqSave kasSave kasDel fotoSimpan paJenisSave paJenisDel savePA delPA soJenisSave soJenisDel soUSave soUDel soUGabung absMapelSave ubahAkun returnDraft setPeriode addPeriode deletePeriode saveJadwal saveAbsensi saveKop delKop setKopUtama saveCfg saveNt delNt saveUser resetUsername resetUsernameMassal resetSandiMassal resetSandi delUser importUstadz saveNilai saveJenisNilai saveMapel importMapel delMapel jadwalCfgSave jadwalMapelSave importSantri saveSantri delSantri delKelas".split(' ').forEach(x=>{SVW[x]=1;});
 const SVP={v:0,t:0,n:0,h:0};
 const svLabel=a=>a==='pindahRole'?'Beralih ke '+(ROLE_L[S.ar]||'role lain')+'\u2026':/^del|Del$|^deletePeriode$/.test(a)?'Menghapus data\u2026':/^import/.test(a)?'Mengimpor data\u2026':'Menyimpan data\u2026';
 function svEl(){
@@ -2050,7 +2055,7 @@ function ampuFilters(view){
   if(!AMP||!AMP.length)return'';
   const o=cascOpts(view),K=cascKeys(view);
   return ampuJenjangSel(view)
-    +cascSel('Pilih mapel','Pilih mapel',o.m.map(x=>[x,x]),S[K.m]||'','m',view)
+    +cascSel('Pilih materi','Pilih materi',o.m.map(x=>[x,x]),S[K.m]||'','m',view)
     +(S.user.r==='USTADZ'?'':cascSel('Pilih ustadz','Pilih ustadz',o.g,S[K.g]||'','g',view));
 }
 function cascPick(view,d,v){
@@ -2094,7 +2099,7 @@ function ampuCards(view){
 }
 function ampuCardsInner(view){
   if(AMP===null||(view==='soal'&&SQS===null))return`<div class="card mu">${lbar('Memuat…')}</div>`;
-  if(!AMP.length)return`<div class="note">${S.user.r==='USTADZ'?'Belum ada mata pelajaran yang Anda ampu. Hubungi Admin Operator agar mapel & kelas Anda diatur di menu Kelola penilaian.':'Belum ada mata pelajaran. Atur dulu di menu Kelola penilaian (tab Mata pelajaran).'}</div>`;
+  if(!AMP.length)return`<div class="note">${S.user.r==='USTADZ'?'Belum ada materi kelas yang Anda ampu. Minta Admin mengatur kelas Anda di menu Kelas & periode.':'Belum ada materi. Atur dulu di menu Kelola penilaian (tab Mata pelajaran).'}</div>`;
   AMPC=[];
   AMP.forEach(a=>(a.ks||[]).forEach(k=>AMPC.push({m:a.m,k})));
   if(!AMPC.length)return`<div class="note">Belum ada kelas santri. Tambahkan data kelas & santri terlebih dahulu di menu Pengaturan → Daftar santri.</div>`;
@@ -2162,7 +2167,7 @@ function vSoal(){
     sqsLoad();
     return`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Bank soal</h2></div><div class="row ujflt">${ampuFilters('soal')}${isPAAdm()?`<button class="btn ghost" onclick="rkPick('so')">Pilih &amp; unduh</button>`:''}</div></div>`+ampuCards('soal');
   }
-  const ctx=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div class="row" style="align-items:center;gap:12px;flex-wrap:nowrap"><button type="button" class="btn ghost ib" onclick="ampuBack('soal')" title="Mapel &amp; kelas lain" aria-label="Mapel &amp; kelas lain">${ico('back')}</button><h2>Bank soal: ${esc(S.sm)} · Kelas ${esc(S.sk)}</h2></div><div class="row ujflt">${ampuSwSel('soal')}</div></div>`;
+  const ctx=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div class="row" style="align-items:center;gap:12px;flex-wrap:nowrap"><button type="button" class="btn ghost ib" onclick="ampuBack('soal')" title="Kelas lain" aria-label="Kelas lain">${ico('back')}</button><h2>Bank soal: ${esc(S.sm)} · Kelas ${esc(S.sk)}</h2></div><div class="row ujflt">${ampuSwSel('soal')}</div></div>`;
   return ctx+vSoalUnggah();
 }
 function vSoalUnggah(){
@@ -2324,7 +2329,7 @@ const absKPdfCell=s=>s==='Bolos'?'B':s==='Alpa'?'A':s==='Hadir'?'.':'';
 function hariEfektif(bln){
   const m=/^(\d{4})-(\d{2})$/.exec(bln||'');if(!m)return[];
   const y=+m[1],mo=+m[2],last=new Date(y,mo,0).getDate(),out=[];
-  for(let d=1;d<=last;d++){const dt=new Date(y,mo-1,d),w=dt.getDay();if(w>=1&&w<=5)out.push(y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0'));}
+  for(let d=1;d<=last;d++){const dt=new Date(y,mo-1,d),w=dt.getDay();const t=y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');if(HE.hari.indexOf(w||7)>=0&&!HE.libur.some(x=>x.t===t))out.push(t);}
   return out;
 }
 const bulanL=b=>{const m=/^(\d{4})-(\d{2})$/.exec(b||'');return m?BLN[+m[2]-1]+' '+b.slice(0,4):(b||'');};
@@ -2337,7 +2342,7 @@ function vAbsMapel(){
   if(!S.ami||!S.ak)return absMapelCards();
   const mp=MP.find(x=>x.id===S.ami),ro=!absCan();
   const tabs=`<div class="dnav dtabs" style="margin:12px 0"><button class="btn ${S.at!=='rekap'?'pri':'ghost'}" onclick="S.at='isi';render(true)">Isi absensi</button><button class="btn ${S.at==='rekap'?'pri':'ghost'}" onclick="S.at='rekap';render(true)">Rekap bulanan</button></div>`;
-  return`<button type="button" class="btn ghost ib" onclick="absBack()" title="Mapel &amp; kelas lain" aria-label="Mapel &amp; kelas lain">${ico('back')}</button>`+
+  return`<button type="button" class="btn ghost ib" onclick="absBack()" title="Kelas lain" aria-label="Kelas lain">${ico('back')}</button>`+
     `<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Absensi santri: ${esc(S.am)} · Kelas ${esc(S.ak)}</h2></div></div>`+tabs+
     (S.at==='rekap'?absRekapBody():absIsiBody(ro));
 }
@@ -2363,7 +2368,7 @@ function absMapelCards(){
   if(!S.amd)S.amd=t0;
   if(AMK&&AMK.key!==amkKey())AMK=null;
   if(AMK===null&&!AMKB&&!AMKE)amkLoad();
-  const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Absensi per mapel</h2></div></div>`;
+  const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Absensi santri</h2></div></div>`;
   const day=`<div class="card" style="padding:14px 20px"><div class="bt" style="flex-wrap:wrap"><div class="dnav"><button class="btn ghost ib" onclick="absShiftD(-1)" aria-label="Hari sebelumnya">‹</button><input type="date" class="in" value="${S.amd}" max="${t0}" aria-label="Tanggal absensi" onchange="absSetTglD(this.value)"><button class="btn ghost ib" onclick="absShiftD(1)" aria-label="Hari berikutnya">›</button></div><span class="mu"><b>${esc(tglL(S.amd))}</b></span></div></div>`;
   if(AMK===null)return head+day+`<div class="card mu">${lbar('Memuat jadwal…')}</div>`;
   const kartuBtn=c=>`<div class="mcard tap" role="button" tabindex="0" onclick="absGo(${AMPC.indexOf(c)})"><div class="mc-h"><div><b>${esc(c.m)}</b><div class="mc-sub">Kelas ${esc(c.k)}</div></div><div class="mc-more">Buka</div></div></div>`;
@@ -2379,8 +2384,8 @@ function absMapelCards(){
   }
   const combos=AMK.kartu||[];
   AMPC=[];combos.forEach(a=>(a.ks||[]).forEach(k=>AMPC.push({mi:a.mi,m:a.m,k})));
-  if(!AMPC.length)return head+day+`<div class="note">${S.user.r==='USTADZ'?'Belum ada mata pelajaran yang Anda ampu. Hubungi Admin Operator agar mapel & kelas Anda diatur di menu Kelola penilaian.':'Belum ada mata pelajaran. Atur dulu di menu Kelola penilaian (tab Mata pelajaran).'}</div>`;
-  return head+day+`<p class="mu" style="margin:2px 0 8px">Belum ada jadwal mapel yang diatur — menampilkan semua mapel yang diampu. Atur jadwal di Kelola penilaian (tab <b>Jadwal mapel</b>) agar kartu mengikuti hari mengajar.</p><div class="mcl">${AMPC.map(kartuBtn).join('')}</div>`;
+  if(!AMPC.length)return head+day+`<div class="note">${S.user.r==='USTADZ'?'Belum ada kelas untuk Anda pada periode ini.':'Belum ada kelas. Atur di menu Kelas & periode.'}</div>`;
+  return head+day+`<div class="mcl">${AMPC.map(kartuBtn).join('')}</div>`;
 }
 function absGo(i){const c=AMPC[i];if(!c)return;S.ami=c.mi;S.am=c.m;S.ak=c.k;S.at='isi';render();}
 const absBack=()=>{S.ami='';S.am='';S.ak='';S.at='isi';render();};
@@ -2393,7 +2398,7 @@ function amlLoad(){
     if(key!==amlKey())return;
     const i=r.info||{};
     AML={key:key,sw:i.sw||[],st:i.st||{},oleh:i.oleh||''};AMLB=false;render(true);
-  }).catch(e=>{AMLB=false;AML=null;toast(e.message,'er');render(true);});
+  }).catch(e=>{AMLB=false;AML=null;toast(e.message,'er');if(/tidak berlaku/.test(e.message)){S.ami='';S.ak='';AMK=null;}render(true);});
 }
 function absSetTgl(v){
   if(!v)return;
@@ -2890,11 +2895,170 @@ function absKelasPdf(){
     name:'rekap-absensi-kelas-'+S.akc+'-'+bulan+'.pdf'});
   toast('PDF rekap absensi kelas diunduh','ok');
 }
+/* ===== Hari efektif, infaq & cashflow ===== */
+let HE={hari:[1,2,3,4,5,6,7],libur:[],infaq:0,periode:'minggu'};
+let HED=null,IFQ=null,IFQK='',KAS=null,KASK='';
+const HR7=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Ahad'];
+const IFP={hari:'Harian',minggu:'Mingguan',bulan:'Bulanan'};
+const rpH=n=>(n<0?'-':'')+'Rp'+Math.abs(+n||0).toLocaleString('id-ID');
+const keuTulis=()=>S.user.r==='ADMIN'||S.user.r==='BENDAHARA';
+
+/* Hari efektif */
+function heDraft(){if(!HED)HED={hari:HE.hari.slice(),libur:HE.libur.map(x=>Object.assign({},x))};return HED;}
+function aHariEf(){
+  const d=heDraft();
+  return `<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Hari efektif</h2><button class="btn pri" onclick="heSimpan()">Simpan</button></div>`+
+  `<div class="card"><h3>Hari aktif dalam seminggu</h3><div class="row" style="gap:8px 18px;margin-top:10px">${HR7.map((n,i)=>`<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" ${d.hari.indexOf(i+1)>=0?'checked':''} onchange="heHari(${i+1},this.checked)"> ${n}</label>`).join('')}</div><p class="mu mt">Perubahan juga memengaruhi rekap bulan-bulan sebelumnya.</p></div>`+
+  `<div class="card mt"><h3>Tanggal libur</h3><div class="row mt" style="flex-wrap:wrap;gap:8px"><input type="date" id="he-t" class="in" aria-label="Tanggal libur"><input id="he-k" class="in" maxlength="60" placeholder="Keterangan"><button class="btn ghost" onclick="heTambah()">Tambah</button></div>`+
+  (d.libur.length?`<div class="tw mt"><table><thead><tr><th>Tanggal<th>Keterangan<th></thead><tbody>${d.libur.map((x,i)=>`<tr><td>${esc(tglL(x.t))}<td>${esc(x.k)}<td><button class="btn ghost sm" onclick="heHapus(${i})">Hapus</button>`).join('')}</tbody></table></div>`:'<div class="note mt">Belum ada tanggal libur.</div>')+`</div>`;
+}
+function heHari(h,on){const d=heDraft();d.hari=d.hari.filter(x=>x!==h);if(on)d.hari.push(h);}
+function heTambah(){
+  const t=$('he-t').value,k=$('he-k').value.trim(),d=heDraft();
+  if(!t)return toast('Pilih tanggal libur','er');
+  d.libur=d.libur.filter(x=>x.t!==t).concat({t,k}).sort((a,b)=>a.t.localeCompare(b.t));render(true);
+}
+function heHapus(i){heDraft().libur.splice(i,1);render(true);}
+function heSimpan(){
+  const d=heDraft();
+  if(!d.hari.length)return toast('Pilih minimal satu hari efektif','er');
+  run('heSave',d,'Hari efektif disimpan',()=>{HED=null;});
+}
+
+/* Infaq */
+const ifKelas=()=>Array.from(new Set(SW.map(s=>s.k).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'id',{numeric:true}));
+function ifLoad(){
+  const k=S.ifk+'|'+S.ift+'|'+HE.periode+'|'+HE.infaq;IFQK=k;IFQ=null;
+  rpc('infaqLoad',{kelas:S.ifk,tanggal:S.ift}).then(r=>{if(IFQK===k){IFQ=r.info;render(true);}}).catch(e=>toast(e.message,'er'));
+}
+function ifSet(w,v){if(!v)return;S[w]=v;IFQK='';render(true);}
+function ifPeriodeL(){
+  if(HE.periode==='hari')return tglL(S.ift);
+  if(HE.periode==='bulan')return bulanL(S.ift.slice(0,7));
+  const d=pd(IFQ?IFQ.kunci.slice(2):S.ift),e=new Date(d);e.setDate(e.getDate()+6);
+  return tglL(dstr(d))+' s.d. '+tglL(dstr(e));
+}
+function vInfaq(){
+  const ks=ifKelas(),w=keuTulis();
+  if(!S.ift)S.ift=today();
+  if(ks.indexOf(S.ifk)<0)S.ifk=ks[0]||'';
+  const atur=w?`<div class="card"><h3>Pengaturan infaq</h3><div class="row mt" style="flex-wrap:wrap;gap:8px"><select id="if-p" class="in" aria-label="Periode infaq">${Object.keys(IFP).map(k=>`<option value="${k}" ${HE.periode===k?'selected':''}>${IFP[k]}</option>`).join('')}</select><input id="if-n" class="in" type="number" min="1" inputmode="numeric" placeholder="Nominal (Rp)" value="${HE.infaq||''}" aria-label="Nominal infaq"><button class="btn ghost" onclick="ifAtur()">Simpan pengaturan</button></div></div>`:'';
+  const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Infaq santri</h2><span class="mu">${IFP[HE.periode]} · ${HE.infaq?rpH(HE.infaq):'nominal belum diatur'}</span></div>`+atur;
+  if(!ks.length)return head+'<div class="card mt"><div class="note">Belum ada data santri.</div></div>';
+  if(IFQK!==S.ifk+'|'+S.ift+'|'+HE.periode+'|'+HE.infaq)ifLoad();
+  const pick=`<div class="row" style="flex-wrap:wrap;gap:8px"><select class="in" aria-label="Kelas" onchange="ifSet('ifk',this.value)">${ks.map(k=>`<option ${k===S.ifk?'selected':''}>${esc(k)}</option>`).join('')}</select><input type="date" class="in" aria-label="Tanggal dalam periode" value="${S.ift}" onchange="ifSet('ift',this.value)"></div>`;
+  if(!IFQ)return head+`<div class="card mt">${pick}<div class="mt">${lbar('Memuat infaq…')}</div></div>`;
+  const ro=!w;
+  return head+`<div class="card mt">${pick}<p class="mt"><b>${esc(ifPeriodeL())}</b></p>`+
+  (IFQ.efektif?'':'<div class="note">Bukan hari efektif, pembayaran baru tidak bisa dicatat.</div>')+
+  `<p class="mu">Sudah bayar ${IFQ.sudah} · Belum ${IFQ.belum} · Terkumpul ${rpH(IFQ.total)}</p>`+
+  `<div class="tw mt"><table><thead><tr><th>Nama santri<th>Lunas<th>Tanggal bayar</thead><tbody>${IFQ.sw.map(s=>`<tr><td><b>${esc(s.n)}</b><td><input type="checkbox" class="if-c" data-s="${esc(s.id)}" data-a="${s.bayar?1:0}" aria-label="Lunas ${esc(s.n)}" ${s.bayar?'checked':''} ${ro?'disabled':''}><td>${s.bayar?esc(tglL(s.tanggal)):'-'}`).join('')}</tbody></table></div>`+
+  (ro?'':`<label for="if-tb">Tanggal uang diterima</label><input type="date" id="if-tb" class="in" value="${today()}" max="${today()}"><div class="row mt"><button class="btn ghost" onclick="ifSemua()">Centang semua</button><button class="btn pri" onclick="ifSimpan()">Simpan infaq</button></div>`)+`</div>`;
+}
+function ifAtur(){
+  const n=+$('if-n').value,periode=$('if-p').value;
+  if(!Number.isInteger(n)||n<=0)return toast('Isi nominal infaq','er');
+  const go2=()=>run('infaqAturSave',{periode,nominal:n},'Pengaturan infaq disimpan',()=>{IFQK='';});
+  if(periode!==HE.periode)confirmM('Ganti periode infaq','Status lunas pada periode lama tidak terbawa ke periode baru. Uang yang sudah diterima tetap ada di cashflow.',go2);else go2();
+}
+function ifSemua(){document.querySelectorAll('.if-c:not(:disabled)').forEach(e=>{e.checked=true;});}
+function ifSimpan(){
+  const items=Array.from(document.querySelectorAll('.if-c')).filter(e=>e.checked!==(e.dataset.a==='1')).map(e=>({s:e.dataset.s,bayar:e.checked}));
+  if(!items.length)return toast('Tidak ada perubahan','er');
+  const kirim=()=>run('infaqSave',{kelas:S.ifk,tanggal:S.ift,tglBayar:$('if-tb').value,items},'Infaq disimpan',()=>{IFQK='';KASK='';});
+  if(items.some(x=>!x.bayar))confirmM('Batalkan pembayaran','Ada centang yang dihapus. Pemasukan terkait akan hilang dari cashflow.',kirim);else kirim();
+}
+
+/* Cashflow */
+function kasLoad(){
+  const k=S.kasb;KASK=k;KAS=null;
+  rpc('kasRekap',{bulan:k}).then(r=>{if(KASK===k){KAS=r.info;render(true);}}).catch(e=>toast(e.message,'er'));
+}
+function kasBulan(v){if(!v)return;S.kasb=v;KASK='';render(true);}
+function vKas(){
+  if(!S.kasb)S.kasb=YM();
+  if(KASK!==S.kasb)kasLoad();
+  const w=keuTulis();
+  const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Cashflow</h2><div class="row"><input type="month" class="in" aria-label="Bulan" value="${S.kasb}" onchange="kasBulan(this.value)">${w?'<button class="btn pri" onclick="kasForm(\'\')">+ Transaksi</button>':''}</div></div>`;
+  if(!KAS)return head+`<div class="card">${lbar('Memuat cashflow…')}</div>`;
+  return head+`<div class="stats">${[['Saldo awal',KAS.saldoAwal,''],['Pemasukan',KAS.masuk,'ok'],['Pengeluaran',KAS.keluar,'er'],['Saldo akhir',KAS.saldoAkhir,'']].map(x=>`<div class="stat ${x[2]}"><b style="font-size:1.1rem">${rpH(x[1])}</b><span>${x[0]}</span></div>`).join('')}</div>`+
+  (KAS.rows.length?`<div class="card tw mt"><table><thead><tr><th>Tanggal<th>Keterangan<th>Masuk<th>Keluar<th>Saldo<th></thead><tbody>${KAS.rows.map((x,i)=>`<tr><td>${esc(x.tanggal)}<td><b>${esc(x.ket)}</b><div class="mu">${esc(x.kategori)}${x.otomatis?' · otomatis':''}</div><td>${x.jenis==='masuk'?rpH(x.jumlah):'-'}<td>${x.jenis==='keluar'?rpH(x.jumlah):'-'}<td>${rpH(x.saldo)}<td>${w&&!x.otomatis?`<button class="btn ghost sm" onclick="kasForm(${i})">Ubah</button> <button class="btn ghost sm" onclick="kasHapus(${i})">Hapus</button>`:''}`).join('')}</tbody></table></div>`:'<div class="card mt"><div class="note">Belum ada transaksi pada bulan ini.</div></div>');
+}
+function kasForm(i){
+  const x=i===''?{id:'',tanggal:today(),jenis:'keluar',kategori:'',ket:'',jumlah:''}:KAS.rows[i];
+  modal(x.id?'Ubah transaksi':'Tambah transaksi',
+    `<label for="ks-j">Jenis</label><select id="ks-j" class="in"><option value="masuk" ${x.jenis==='masuk'?'selected':''}>Pemasukan</option><option value="keluar" ${x.jenis==='keluar'?'selected':''}>Pengeluaran</option></select>`+
+    `<label for="ks-t">Tanggal</label><input type="date" id="ks-t" class="in" max="${today()}" value="${esc(x.tanggal)}">`+
+    `<label for="ks-n">Jumlah (Rp)</label><input type="number" id="ks-n" class="in" min="1" inputmode="numeric" value="${x.jumlah}">`+
+    `<label for="ks-c">Kategori</label><input id="ks-c" class="in" maxlength="40" value="${esc(x.kategori)}">`+
+    `<label for="ks-k">Keterangan</label><input id="ks-k" class="in" maxlength="200" value="${esc(x.ket)}">`,
+    [CANCEL,{t:'Simpan',c:'pri',f:()=>{
+      const p={id:x.id,jenis:$('ks-j').value,tanggal:$('ks-t').value,jumlah:+$('ks-n').value,kategori:$('ks-c').value.trim(),ket:$('ks-k').value.trim()};
+      if(!p.tanggal||!Number.isInteger(p.jumlah)||p.jumlah<=0||!p.ket)return toast('Lengkapi tanggal, jumlah, dan keterangan','er');
+      closeM();run('kasSave',p,'Transaksi disimpan',()=>{KASK='';S.kasb=p.tanggal.slice(0,7);});
+    }}]);
+}
+function kasHapus(i){const x=KAS.rows[i];confirmM('Hapus transaksi',x.ket+' ('+rpH(x.jumlah)+') akan dihapus.',()=>run('kasDel',{id:x.id},'Transaksi dihapus',()=>{KASK='';}));}
+
+
+/* ===== Kelas & periode ajar ===== */
+let PAD=null,PED=null;
+const paSt={AKTIF:'ok',DRAFT:'wa',ARSIP:'er'};
+function paTambahBulan(t,n){const d=pd(t),h=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);d.setDate(Math.min(h,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));d.setDate(d.getDate()-1);return dstr(d);}
+function paBuka(id){
+  const x=PAD.list.find(a=>a.id===id);
+  const dasar=x||PAD.list.find(a=>a.status==='AKTIF');
+  const mulai=x?x.mulai:today();
+  PED={id:x?x.id:'',status:x?x.status:'DRAFT',nama:x?x.nama:'',mulai,selesai:x?x.selesai:paTambahBulan(mulai,PAD.bulan),kelas:[],santri:{}};
+  const nama=new Set(SW.map(s=>s.k).filter(Boolean));
+  if(dasar)dasar.kelas.forEach(k=>nama.add(k.k));
+  PED.kelas=Array.from(nama).sort((a,b)=>a.localeCompare(b,'id',{numeric:true})).map(k=>{const o=x&&x.kelas.find(a=>a.k===k);return{k,materi:o?o.materi:'',u:o?o.u:''};});
+  const m={};if(x)x.santri.forEach(s=>{m[s.s]=s.k;});
+  /* periode aktif: posisi santri mengikuti data saat ini */
+  SW.forEach(s=>{PED.santri[s.id]=x&&x.status!=='AKTIF'&&hasOwn(m,s.id)?m[s.id]:s.k;});
+  render();
+}
+function aPeriode(){
+  if(!PAD)return'<div class="card mu">Data periode belum dimuat.</div>';
+  if(PED)return paEditor();
+  return`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Kelas &amp; periode</h2><button class="btn pri" onclick="paBuka('')">+ Periode baru</button></div>`+
+  `<div class="card"><label for="pa-b">Lama periode bawaan (bulan)</label><div class="row" style="gap:8px"><input id="pa-b" class="in" type="number" min="1" max="24" value="${PAD.bulan}"><button class="btn ghost" onclick="run('paBulanSave',{bulan:+$('pa-b').value},'Lama periode disimpan')">Simpan</button></div></div>`+
+  (PAD.list.length?PAD.list.map(x=>`<div class="card mt"><div class="bt" style="flex-wrap:wrap"><div><h3>${esc(x.nama)} <span class="badge b-${paSt[x.status]}">${x.status}</span></h3><p class="mu">${esc(tglL(x.mulai))} s.d. ${esc(tglL(x.selesai))}</p></div><div class="row">`+
+    (x.status!=='ARSIP'?`<button class="btn ghost sm" onclick="paBuka('${esc(x.id)}')">Atur</button>`:'')+
+    (x.status==='DRAFT'?`<button class="btn pri sm" onclick="paAktif('${esc(x.id)}')">Aktifkan</button><button class="btn ghost sm" onclick="paHapus('${esc(x.id)}')">Hapus</button>`:'')+
+    `</div></div><div class="tw mt"><table><thead><tr><th>Kelas<th>Materi<th>Ustadz</thead><tbody>${x.kelas.filter(k=>k.materi||k.u).map(k=>`<tr><td>${esc(k.k)}<td>${esc(k.materi)}<td>${esc(gname(k.u))}`).join('')}</tbody></table></div></div>`).join(''):'<div class="card mt"><div class="note">Belum ada periode. Buat periode pertama.</div></div>');
+}
+function paEditor(){
+  const us=G.filter(g=>hasR(g,'USTADZ'));
+  const opsi=cur=>[''].concat(PED.kelas.map(k=>k.k)).map(k=>`<option value="${esc(k)}" ${k===cur?'selected':''}>${k?esc(k):'Keluar / lulus'}</option>`).join('');
+  const sw=SW.slice().sort((a,b)=>a.k.localeCompare(b.k,'id',{numeric:true})||a.n.localeCompare(b.n));
+  return`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>${PED.id?'Atur periode':'Periode baru'}</h2><div class="row"><button class="btn ghost" onclick="PED=null;render()">Batal</button><button class="btn pri" onclick="paSimpan()">Simpan</button></div></div>`+
+  `<div class="card"><label for="pa-n">Nama periode</label><input id="pa-n" class="in" maxlength="40" value="${esc(PED.nama)}" ${PED.status==='AKTIF'?'disabled':''} placeholder="Contoh: Januari - Juni 2027" oninput="PED.nama=this.value">`+
+  `<label for="pa-m">Mulai</label><input id="pa-m" class="in" type="date" value="${PED.mulai}" onchange="if(this.value){PED.mulai=this.value;PED.selesai=paTambahBulan(this.value,PAD.bulan);render(true)}">`+
+  `<label for="pa-s">Selesai</label><input id="pa-s" class="in" type="date" value="${PED.selesai}" onchange="PED.selesai=this.value"></div>`+
+  `<div class="card mt"><h3>Materi dan ustadz tiap kelas</h3><div class="tw mt"><table><thead><tr><th>Kelas<th>Materi<th>Ustadz</thead><tbody>${PED.kelas.map((k,i)=>`<tr><td><b>${esc(k.k)}</b><td><input class="in" maxlength="80" aria-label="Materi ${esc(k.k)}" value="${esc(k.materi)}" oninput="PED.kelas[${i}].materi=this.value"><td><select class="in" aria-label="Ustadz ${esc(k.k)}" onchange="PED.kelas[${i}].u=this.value"><option value="">Pilih ustadz</option>${us.map(g=>`<option value="${esc(g.id)}" ${g.id===k.u?'selected':''}>${esc(g.n)}</option>`).join('')}</select>`).join('')}</tbody></table></div>`+
+  `<div class="row mt" style="gap:8px"><input id="pa-k" class="in" maxlength="30" placeholder="Nama kelas baru"><button class="btn ghost" onclick="paKelas()">Tambah kelas</button></div></div>`+
+  `<div class="card mt"><h3>Penempatan santri</h3><p class="mu">Pilih kelas tiap santri pada periode ini (naik, tinggal, pindah, atau keluar).</p><div class="tw mt"><table><thead><tr><th>Santri<th>Kelas sekarang<th>Kelas periode ini</thead><tbody>${sw.map(s=>`<tr><td>${esc(s.n)}<td>${esc(s.k||'-')}<td><select class="in" aria-label="Kelas ${esc(s.n)}" onchange="PED.santri['${esc(s.id)}']=this.value">${opsi(PED.santri[s.id])}</select>`).join('')}</tbody></table></div></div>`;
+}
+function paKelas(){
+  const k=$('pa-k').value.trim();
+  if(!k||k.indexOf(',')>=0)return toast('Isi nama kelas (tanpa koma)','er');
+  if(PED.kelas.some(a=>a.k.toLowerCase()===k.toLowerCase()))return toast('Kelas sudah ada','er');
+  PED.kelas.push({k,materi:'',u:''});render(true);
+}
+function paSimpan(){
+  if(!PED.nama.trim())return toast('Nama periode wajib diisi','er');
+  const p={id:PED.id,nama:PED.nama.trim(),mulai:PED.mulai,selesai:PED.selesai,kelas:PED.kelas,santri:Object.keys(PED.santri).map(s=>({s,k:PED.santri[s]}))};
+  run('paSave',p,'Periode disimpan',()=>{PED=null;AMK=null;});
+}
+function paAktif(id){confirmM('Aktifkan periode','Santri dipindahkan ke kelas baru, materi dan ustadz diganti, dan periode berjalan menjadi arsip. Tindakan ini tidak bisa dibatalkan.',()=>run('paAktifkan',{id},'Periode diaktifkan',()=>{AMK=null;S.nm='';S.nk='';}));}
+function paHapus(id){confirmM('Hapus draf','Draf periode ini akan dihapus.',()=>run('paDel',{id},'Draf dihapus'));}
+
 function vAdmin(){
   if(S.user.mc){setTimeout(autoAkun,80);return`<div class="card"><h2>Keamanan akun</h2><p class="mu mt">Anda wajib mengganti kata sandi bawaan sebelum dapat menggunakan aplikasi. Username bawaan juga dapat Anda ubah.</p><button class="btn pri" style="margin-top:16px" onclick="akunM()">Atur akun sekarang</button></div>`;}
   const al=tabsFor(S.user.r).map(t=>t.k);
   if(al.indexOf(S.tab)<0)S.tab=al[0]||'dbd';
-  return({dbd:vHome,rklap:vDbd,pengaturan:aCfg,absen:aAbsen,jadwal:aJadwal,user:aUser,kop:aKop,log:aLog,nilai:vNilai,nilaimgr:aNilaiMgr,santri:aNilaiSw,pengkur:aPengKur,soal:vSoal,pengmateri:vPengMateri,absmapel:vAbsMapel}[S.tab]||vHome)();
+  return({dbd:vHome,rklap:vDbd,pengaturan:aCfg,absen:aAbsen,jadwal:aJadwal,user:aUser,kop:aKop,log:aLog,nilai:vNilai,nilaimgr:aNilaiMgr,santri:aNilaiSw,pengkur:aPengKur,soal:vSoal,pengmateri:vPengMateri,absmapel:vAbsMapel,infaq:vInfaq,kas:vKas,hariefektif:aHariEf,periode:aPeriode}[S.tab]||vHome)();
 }
 
 /* ===== Beranda: pengumuman terbaru ===== */
@@ -3891,9 +4055,9 @@ function vNilai(){
   const klAll=kelasList(),kl=klAll.filter(k=>!m||mapelBerlaku(m,k)&&(!gur||mpKelasOk(m,S.user.id,k)));
   if(S.nk&&kl.indexOf(S.nk)<0)S.nk='';
   if(S.njv&&!nj().some(j=>j.k===S.njv))S.njv='';
-  const hint=gur?'Hubungi admin agar mapel tersebut diampu kepada Anda.':'Atur di menu Kelola penilaian (tab Mata pelajaran).';
+  const hint=gur?'Hubungi admin agar mapel tersebut diampu kepada Anda.':'Atur di menu Kelas & periode.';
   let body;
-  if(!mpAll.length)body=`<div class="note">${gur?'Belum ada mata pelajaran yang Anda ampu.':'Belum ada mata pelajaran.'} ${hint}</div>`;
+  if(!mpAll.length)body=`<div class="note">${gur?'Belum ada materi kelas yang Anda ampu.':'Belum ada materi.'} ${hint}</div>`;
   else if(!klAll.length)body=`<div class="note">Belum ada data santri. ${hint}</div>`;
   else if(!m)body='';
   else if(!S.nk)body=kl.length?'':`<div class="note">Mapel ini tidak berlaku untuk kelas mana pun yang terdaftar. Atur di menu Kelola penilaian.</div>`;
@@ -3901,7 +4065,7 @@ function vNilai(){
   else body=nilaiTable(m,ro);
   const jSel=(m&&S.nk)?`<select class="in" style="width:auto" aria-label="Jenis penilaian" onchange="nilSelJ(this)"><option value="" ${S.njv?'':'selected'}>Semua penilaian</option>${nj().map(j=>`<option value="${esc(j.k)}" ${S.njv===j.k?'selected':''}>${esc(j.l)} (${j.n})</option>`).join('')}</select>`:'';
   return`<div class="card"><div class="bt" style="flex-wrap:wrap"><div><h2>Penilaian santri · ${esc(NS||'-')}</h2></div>`+
-    `<div class="row"><select class="in" style="width:auto" aria-label="Mata pelajaran" onchange="nilSel('nm',this)"><option value="">${gur?'Pilih mapel yang diampu':'Pilih mapel'}</option>${mpAll.map(x=>`<option value="${esc(x.id)}" ${x.id===S.nm?'selected':''}>${esc(x.n)}</option>`).join('')}</select>`+
+    `<div class="row"><select class="in" style="width:auto" aria-label="Materi" onchange="nilSel('nm',this)"><option value="">${gur?'Pilih materi yang diampu':'Pilih materi'}</option>${mpAll.map(x=>`<option value="${esc(x.id)}" ${x.id===S.nm?'selected':''}>${esc(x.n)}</option>`).join('')}</select>`+
     `<select class="in" style="width:auto" aria-label="Kelas" onchange="nilSel('nk',this)" ${m?'':'disabled'}><option value="">Pilih kelas</option>${kl.map(k=>`<option value="${esc(k)}" ${k===S.nk?'selected':''}>${esc(k)}</option>`).join('')}</select>${jSel}</div></div>${body}</div>`;
 }
 function nilaiTable(m,ro){
@@ -4022,8 +4186,7 @@ const NT_TABS=[['mp','Mata pelajaran'],['jd','Jadwal mapel'],['jn','Jenis penila
 function aNilaiMgr(){
   if(!NT_TABS.some(t=>t[0]===S.nt))S.nt='mp';
   return`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Kelola penilaian</h2></div></div>`+
-  `<div class="dnav dtabs" style="margin-bottom:6px">${NT_TABS.map(t=>`<button class="btn ${S.nt===t[0]?'pri':'ghost'}" onclick="S.nt='${t[0]}';render(true)">${t[1]}</button>`).join('')}</div>`+
-  (S.nt==='mp'?aNilaiMp():S.nt==='jd'?aNilaiJd():aNilaiJn());
+  aNilaiJn();
 }
 function aNilaiSw(){
   const kl=kelasList();
@@ -4093,9 +4256,9 @@ function aNilaiMp(){
   ``+
   (isMob()
     ?`<div class="mcl" style="margin-top:12px">`+(MP.map(m=>`<div class="mcard">${mzone(`mpEdit('${m.id}')`,
-      `<div class="mc-h"><div><b>${esc(m.n)}</b><div class="mc-sub">Pengampu: ${mpUstadz(m).length?esc(mpAmpuTxt(m)):'belum diatur'}</div></div><div class="mc-more" title="Ubah" aria-label="Ubah">${ico('edit')}</div></div><div class="mc-chips">${tagKelas(m)}</div>`)}<div class="mc-f" style="justify-content:flex-end"><span class="acts">${ib('del',`delMapel('${m.id}')`,'trash','Hapus mapel')}</span></div></div>`).join('')||'<div class="mcard"><span class="mu">Belum ada mata pelajaran.</span></div>')+`</div>`
+      `<div class="mc-h"><div><b>${esc(m.n)}</b><div class="mc-sub">Pengampu: ${mpUstadz(m).length?esc(mpAmpuTxt(m)):'belum diatur'}</div></div><div class="mc-more" title="Ubah" aria-label="Ubah">${ico('edit')}</div></div><div class="mc-chips">${tagKelas(m)}</div>`)}<div class="mc-f" style="justify-content:flex-end"><span class="acts">${ib('del',`delMapel('${m.id}')`,'trash','Hapus mapel')}</span></div></div>`).join('')||'<div class="mcard"><span class="mu">Belum ada materi.</span></div>')+`</div>`
     :`<div class="tw" style="margin-top:12px"><table class="tu"><thead><tr><th>Nama mata pelajaran<th>Ustadz pengampu (kelas)<th>Kelas berlaku<th>KKM<th>Aksi</thead><tbody>`+
-  (MP.map(m=>`<tr><td><b>${esc(m.n)}</b></td><td>${mpUstadz(m).length?esc(mpAmpuTxt(m)):'<span class="mu">— belum diatur —</span>'}</td><td>${m.kl&&m.kl.length?esc(m.kl.join(', ')):'<span class="tag">Semua kelas</span>'}</td><td>${kkmOf(m)===null?'<span class="mu">-</span>':'<b>'+kkmOf(m)+'</b>'}</td><td><div class="acts">${ib('',`mpEdit('${m.id}')`,'edit','Ubah mapel')}${ib('del',`delMapel('${m.id}')`,'trash','Hapus mapel')}</div></td></tr>`).join('')||'<tr><td colspan="5" class="mu">Belum ada mata pelajaran.</td></tr>')+
+  (MP.map(m=>`<tr><td><b>${esc(m.n)}</b></td><td>${mpUstadz(m).length?esc(mpAmpuTxt(m)):'<span class="mu">— belum diatur —</span>'}</td><td>${m.kl&&m.kl.length?esc(m.kl.join(', ')):'<span class="tag">Semua kelas</span>'}</td><td>${kkmOf(m)===null?'<span class="mu">-</span>':'<b>'+kkmOf(m)+'</b>'}</td><td><div class="acts">${ib('',`mpEdit('${m.id}')`,'edit','Ubah mapel')}${ib('del',`delMapel('${m.id}')`,'trash','Hapus mapel')}</div></td></tr>`).join('')||'<tr><td colspan="5" class="mu">Belum ada materi.</td></tr>')+
   `</tbody></table></div>`);
 }
 function mpRowHtml(g,k){
@@ -4537,12 +4700,9 @@ const jnRow=j=>{const sk=jnSk(j);return`<div class="jnr" data-k="${esc(j.k||'')}
 const jjNama=jj=>jj==='U'?'Ulya':'Wustho',jjKls=jj=>jj==='U'?'4–6':'1–3';
 const jnRead=()=>[...document.querySelectorAll('#jn-list .jnr')].map(r=>({k:r.dataset.k,l:r.querySelector('.jn-l').value.trim(),n:parseInt(r.querySelector('.jn-n').value,10),mn:parseInt(r.querySelector('.jn-smn').value,10),mx:parseInt(r.querySelector('.jn-smx').value,10),b:parseFloat(String(r.querySelector('.jn-b').value).replace(',','.'))}));
 function aNilaiJn(){
-  if(S.njj!=='W'&&S.njj!=='U')S.njj='W';
-  const jj=S.njj,lain=jj==='W'?'U':'W';
-  const tabs=['W','U'].map(x=>`<button class="btn ${jj===x?'pri':'ghost'}" onclick="jnSw('${x}')">${jjNama(x)} (kelas ${jjKls(x)})</button>`).join('');
-  return`<div class="row" style="margin:8px 0;flex-wrap:wrap" role="group" aria-label="Jenjang">${tabs}</div>`+
-  `<div class="card"><div class="bt" style="flex-wrap:wrap"><div><h3>Jenis penilaian · ${jjNama(jj)}</h3><p class="mu" style="margin:4px 0 0">Berlaku untuk semua mapel pada kelas ${jjKls(jj)}. Jenjang ${jjNama(lain)} diatur terpisah.</p></div><div class="row"><button class="btn ghost" onclick="jnSalin()">Salin dari ${jjNama(lain)}</button><button class="btn ghost" onclick="jnAdd()">+ Tambah jenis</button><button class="btn pri" onclick="saveJenis()">Simpan jenis penilaian ${jjNama(jj)}</button></div></div>`+
-  `<div id="jn-list" class="mt">${njJj(jj).map(jnRow).join('')}</div></div>`;
+  S.njj='W';
+  return`<div class="card"><div class="bt" style="flex-wrap:wrap"><div><h3>Jenis penilaian</h3><p class="mu" style="margin:4px 0 0">Berlaku untuk semua kelas.</p></div><div class="row"><button class="btn ghost" onclick="jnAdd()">+ Tambah jenis</button><button class="btn pri" onclick="saveJenis()">Simpan jenis penilaian</button></div></div>`+
+  `<div id="jn-list" class="mt">${njJj('W').map(jnRow).join('')}</div></div>`;
 }
 function jnAdd(){const c=$('jn-list');if(c)c.insertAdjacentHTML('beforeend',jnRow({k:'',l:'',n:1,s:'0-100'}));}
 /* Ganti jenjang: beri peringatan bila isian di layar berbeda dari yang tersimpan */
@@ -4567,8 +4727,8 @@ function saveJenis(){
   if(jenis.some(j=>!(j.b>0&&j.b<=100)))return toast('Bobot nilai akhir harus lebih dari 0 dan maksimal 100','er');
   jenis.forEach(j=>{j.s=j.mn+'-'+j.mx;delete j.mn;delete j.mx;});
   const shrink=njJj(jj).some(o=>{const j=jenis.find(x=>x.k===o.k);return !j||j.n<o.n;});
-  const go=()=>rpc('saveJenisNilai',{jj,jenis}).then(()=>{toast('Jenis penilaian '+jjNama(jj)+' tersimpan (berlaku untuk semua mapel kelas '+jjKls(jj)+')','ok');render(true);}).catch(e=>toast(e.message,'er'));
-  if(shrink)confirmM('Kurangi penilaian','Jenis atau jumlah penilaian '+jjNama(jj)+' dikurangi. Nilai yang sudah diinput pada bagian itu akan disembunyikan (tidak dihapus; muncul lagi bila jumlahnya dinaikkan). Lanjutkan?',go);
+  const go=()=>rpc('saveJenisNilai',{jj,jenis}).then(()=>{toast('Jenis penilaian tersimpan (berlaku untuk semua kelas)','ok');render(true);}).catch(e=>toast(e.message,'er'));
+  if(shrink)confirmM('Kurangi penilaian','Jenis atau jumlah penilaian dikurangi. Nilai yang sudah diinput pada bagian itu akan disembunyikan (tidak dihapus; muncul lagi bila jumlahnya dinaikkan). Lanjutkan?',go);
   else go();
 }
 let SWX=[];
@@ -4837,7 +4997,7 @@ const wBulanList=d=>{
 };
 const wAvg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length*100)/100:null;
 function vWali(){
-  const al=['dash','wjdw','wnilai','wabs'];
+  const al=['dash','wnilai','wabs'];
   if(al.indexOf(S.tab)<0)S.tab='dash';
   return({dash:wDash,wjdw:wJadwal,wnilai:wNilai,wabs:wAbs}[S.tab]||wDash)();
 }
@@ -4914,8 +5074,7 @@ function wDash(){
     `</div></div>`+
     `<div class="stats mt">${stats.map(x=>`<div class="stat ${x.k}"><b>${x.v}</b><span>${esc(x.l)}</span>${x.s?`<div class="mu" style="font-size:.72rem">${esc(x.s)}</div>`:''}</div>`).join('')}</div></div>`+
   wpfLine(d)+
-  wJdToday(d)+
-  `<div class="card mt"><h3>Pengumuman madrasah</h3>`+(nt.length?nt.map(x=>`<div class="mcard" style="margin-top:10px"><div class="mc-h"><div><b>${esc(x.j)}</b><div class="mc-sub">${esc(String(x.t).slice(0,16))}${x.o?' · '+esc(x.o):''}</div></div></div><div class="mbody mt">${esc(x.i).replace(/\n/g,'<br>')}</div></div>`).join(''):'<p class="mu">Belum ada pengumuman.</p>')+`</div>`;
+    `<div class="card mt"><h3>Pengumuman madrasah</h3>`+(nt.length?nt.map(x=>`<div class="mcard" style="margin-top:10px"><div class="mc-h"><div><b>${esc(x.j)}</b><div class="mc-sub">${esc(String(x.t).slice(0,16))}${x.o?' · '+esc(x.o):''}</div></div></div><div class="mbody mt">${esc(x.i).replace(/\n/g,'<br>')}</div></div>`).join(''):'<p class="mu">Belum ada pengumuman.</p>')+`</div>`;
 }
 function wNilai(){
   const d=WD||{sw:{},nil:[]};
