@@ -1086,6 +1086,7 @@ function tabsFor(r){
   if(r==='ADMIN'||r==='KURIKULUM'||r==='TU')o.push({k:'nilaimgr',l:'Kelola penilaian',i:'list',g:NIL});
   if(r==='ADMIN'||r==='KURIKULUM')o.push({k:'periode',l:'Kelas & periode',i:'cal',g:NIL});
   if(r==='ADMIN'||r==='BENDAHARA'||r==='PIMPINAN')o.push({k:'infaq',l:'Infaq',i:'users',g:'Bendahara'},{k:'kas',l:'Cashflow',i:'list',g:'Bendahara'});
+  else if(r!=='USTADZ'&&r!=='WALIMURID')o.push({k:'kas',l:'Cashflow',i:'list',g:'Keuangan'});
   if(r==='ADMIN')o.push({k:'hariefektif',l:'Hari efektif',i:'cal',g:SET});
   if(r==='KURIKULUM')o.push({k:'pengkur',l:'Pengaturan',i:'gear',g:SET});
   if(r==='TU')o.push({k:'santri',l:'Daftar santri',i:'users',g:SET});
@@ -1167,7 +1168,9 @@ const ICO={
   ext:'fa-arrow-up-right-from-square',
   plus:'fa-plus',
   power:'fa-power-off',
-  gear:'fa-gear'
+  gear:'fa-gear',
+  wallet:'fa-wallet',
+  chevr:'fa-chevron-right'
 };
 function togPw(){
   const i=$('p'),b=$('pwb');if(!i||!b)return;
@@ -1193,7 +1196,8 @@ function navItems(){
     return[
       {k:'dash',l:'Ringkasan anak',i:'home',on:S.tab==='dash'},
       {k:'wnilai',l:'Nilai',i:'edit',on:S.tab==='wnilai'},
-      {k:'wabs',l:'Absensi',i:'chk',on:S.tab==='wabs'}
+      {k:'wabs',l:'Absensi',i:'chk',on:S.tab==='wabs'},
+      {k:'kas',l:'Cashflow',i:'list',on:S.tab==='kas'}
     ];
   }
   if(u.r==='USTADZ'){
@@ -1205,6 +1209,7 @@ function navItems(){
       {k:'absen',l:'Absensi saya',i:'chk',on:v==='absen'},
       {k:'absmapel',l:'Absen santri',i:'checksq',on:v==='absmapel'},
       {k:'nilai',l:'Penilaian santri',i:'edit',on:v==='nilai'},
+      {k:'kas',l:'Cashflow',i:'list',on:v==='kas'},
     ];
   }
   return tabsFor(u.r).map(t=>Object.assign({on:S.tab===t.k},t));
@@ -1436,6 +1441,7 @@ const NAVK={
 let NVO=[],NVL='';
 function nvSave(){try{localStorage.setItem('er-nvo',JSON.stringify(NVO));}catch(_){}}
 function navPar(n){
+  if(n.k==='kas'&&S.user&&['ADMIN','BENDAHARA','PIMPINAN'].indexOf(S.user.r)<0)return '';
   if(S.user&&S.user.r==='WALIMURID')return '';
   if(S.user&&S.user.r==='USTADZ'){
     if(n.k==='dash')return '';
@@ -1536,7 +1542,7 @@ function switchRole(r){
   rpc('state').then(()=>{svEnd(true);render();}).catch(e=>{svEnd(false);toast(e.message,'er');render();});
 }
 function go(k){
-  cancelPend();if(k!=='kop')KED=null;HED=null;PED=null;IFQK='';KASK='';
+  HSALF=false;cancelPend();if(k!=='kop')KED=null;HED=null;PED=null;IFQK='';KASK='';
     if(k==='soal'){SUL=null;SQS=null;}
   if(k==='rklap'||(k==='dbd'&&homeRk())){S.dt='';RAG=null;RAGB=false;AGR=null;AGRB=false;AKL=null;AKR=null;S.akc='';AKP=null;AKPB=false;AKSP=null;AKSPB=false;PRK=null;PRKB=false;SRK=null;SRKB=false;S.rkq='';S.rks='';}
   if(k==='absmapel'){AML=null;AMR=null;AMK=null;S.amd='';}
@@ -3222,9 +3228,10 @@ let LNHID={};
 function lnTog(id,k){const h=LNHID[id]||(LNHID[id]={});h[k]=!h[k];render(true);}
 function lnMulti(o){
   const hid=LNHID[o.id]||(LNHID[o.id]={}),U=o.unit==='%'?'%':'',fm=v=>String(Math.round(v*10)/10);
-  const head=`<div class="ln-f" style="grid-template-columns:1fr"><label class="ln-l"><span>Rentang waktu</span><select class="in" onchange="${o.rngFn}('r',this.value)" aria-label="Pilih rentang waktu">${[3,6,12].map(n=>`<option value="${n}"${n===o.rng?' selected':''}>${n} bulan terakhir</option>`).join('')}</select></label></div>`;
+  const head=o.head!==undefined?o.head:`<div class="ln-f" style="grid-template-columns:1fr"><label class="ln-l"><span>Rentang waktu</span><select class="in" onchange="${o.rngFn}('r',this.value)" aria-label="Pilih rentang waktu">${[3,6,12].map(n=>`<option value="${n}"${n===o.rng?' selected':''}>${n} bulan terakhir</option>`).join('')}</select></label></div>`;
   const box=x=>`<div class="pf-c ln-c${o.cls||''}">${pfHead(o.id,o.title,o.sub)}${pfBody(o.id,head+x)}</div>`;
   if(o.loading)return box(`<div class="mu ln-e">${lbar('Memuat data…')}</div>`);
+  if(o.err)return box(`<div class="mu ln-e">${esc(o.err)}</div>`);
   const all=o.series,ms=o.ms,n=ms.length,vis=all.filter(x=>!hid[x.k]);
   if(!all.some(x=>x.vals.some(v=>v!==null)))return box(`<div class="mu ln-e">Belum ada data pada rentang waktu ini.</div>`);
   const lg=`<div class="ln-lg">${all.map(x=>{let lv=null;x.vals.forEach(v=>{if(v!==null)lv=v;});
@@ -3241,13 +3248,15 @@ function lnMulti(o){
       seg=[];};
     x.vals.forEach((v,i)=>{if(v===null)flush();else seg.push([i,v]);});flush();
   });
-  const slot=n===1?iw:iw/(n-1);
+  const slot=n===1?iw:iw/(n-1),xe=(o.xs&&mob&&n>7)?2:1;
   ms.forEach((m,i)=>{
-    const [yy,mm]=m.split('-'),first=i===0||mm==='01',cx=X(i);
-    xl+=`<text class="ln-t" x="${cx.toFixed(1)}" y="${H-pb+14}" text-anchor="middle">${BLN3[+mm-1]}</text>`+(first?`<text class="ln-t" x="${cx.toFixed(1)}" y="${H-pb+25}" text-anchor="middle">${yy}</text>`:'');
+    const xs=o.xs&&o.xs[i],cx=X(i);
+    if(xs){if(i%xe===0)xl+=`<text class="ln-t" x="${cx.toFixed(1)}" y="${H-pb+14}" text-anchor="middle">${esc(xs.l)}</text>`+(xs.l2?`<text class="ln-t" x="${cx.toFixed(1)}" y="${H-pb+25}" text-anchor="middle">${esc(xs.l2)}</text>`:'');}
+    else{const [yy,mm]=m.split('-'),first=i===0||mm==='01';
+    xl+=`<text class="ln-t" x="${cx.toFixed(1)}" y="${H-pb+14}" text-anchor="middle">${BLN3[+mm-1]}</text>`+(first?`<text class="ln-t" x="${cx.toFixed(1)}" y="${H-pb+25}" text-anchor="middle">${yy}</text>`:'');}
     const it=vis.filter(x=>x.vals[i]!==null);
     if(!it.length)return;
-    const ttl=bulanL(m),rows=it.map(x=>({c:x.col,t:x.l+': '+fm(x.vals[i])+U,y:Y(x.vals[i])}));
+    const ttl=xs?xs.t:bulanL(m),rows=it.map(x=>({c:x.col,t:x.l+': '+fm(x.vals[i])+U,y:Y(x.vals[i])}));
     const tw=Math.max(ttl.length,...rows.map(r=>r.t.length+2))*5.2+22,th=22+rows.length*12;
     const tx=Math.max(0,Math.min(W-tw,cx+10+tw>W?cx-10-tw:cx+10)),ty=pt-8;
     const aria=ttl+' — '+rows.map(r=>r.t).join(', ');
@@ -3326,9 +3335,154 @@ function wpfLine(d){
     .map(x=>({k:x[0],l:x[1],col:x[2],dash:x[3],vals:hadir(src[x[0]])}));
   return lnMulti({id:'wph',title:'Perkembangan anak Anda',sub:'Persentase kehadiran per bulan (%)',rngFn:'wphSet',rng:WHR,ms:ms,series:series,max:100,unit:'%',cls:' mt'});
 }
+/* ===== Progress Graph Beranda: grafik multi garis kehadiran =====
+   Ustadz: kehadiran santri di kelas yang diampu. Admin & Pimpinan: kehadiran ustadz.
+   Rentang: per minggu, per bulan, per periode ajaran (semester). */
+let HGM='w',HGS='',HGK='',HGU=null,HGKL=null,HGKLB=false,HGC={},HGT={},HGP={},HGQL=[],HGRUN=0;
+const HGON=()=>!!S.user&&!S.user.mc&&(S.user.r==='USTADZ'||S.user.r==='ADMIN'||S.user.r==='PIMPINAN');
+const hgGuru=()=>S.user.r==='USTADZ';
+const hgHomeOn=()=>!!S.user&&(S.user.r==='USTADZ'?S.view:S.tab)==='dbd';
+function hgBuckets(){
+  const now=YM();
+  if(HGM==='w'){
+    const t=new Date();t.setHours(0,0,0,0);
+    const mon=new Date(t);mon.setDate(t.getDate()-((t.getDay()+6)%7));
+    const out=[];
+    for(let i=11;i>=0;i--){
+      const a=new Date(mon);a.setDate(mon.getDate()-7*i);
+      const b=new Date(a);b.setDate(a.getDate()+6);
+      const sa=dstr(a),sb=dstr(b);
+      out.push({a:sa,b:sb,ms:[...new Set([sa.slice(0,7),sb.slice(0,7)])].filter(m=>m<=now),l:a.getDate()+'/'+(a.getMonth()+1),
+        t:'Minggu '+a.getDate()+' '+BLN3[a.getMonth()]+' – '+b.getDate()+' '+BLN3[b.getMonth()]+' '+b.getFullYear()});
+    }
+    return out;
+  }
+  let ms;
+  if(HGM==='m')ms=hphMonths(12);
+  else{
+    const sems=hphSems(4);
+    if(!sems.some(x=>x.k===HGS))HGS=sems[0].k;
+    ms=sems.find(x=>x.k===HGS).ms;
+  }
+  return ms.map((m,i)=>({a:m+'-01',b:m+'-31',ms:[m],l:BLN3[+m.slice(5)-1],l2:(i===0||m.slice(5)==='01')?m.slice(0,4):'',t:bulanL(m)}));
+}
+function hgFetch(key){
+  const p=key.split('|');
+  if(p[0]==='K')return rpc('absKelasRekap',{kelas:p[1],bulan:p[2]}).then(r=>{
+    const d={};
+    ((r.info&&r.info.rows)||[]).forEach(x=>Object.keys(x.cells||{}).forEach(t=>{
+      const v=x.cells[t],e=d[t]||(d[t]={H:0,B:0,A:0});
+      if(v==='Hadir')e.H++;else if(v==='Bolos')e.B++;else if(v==='Alpa')e.A++;}));
+    return d;});
+  if(p[0]==='M')return rpc('absUstadzRekap',{bulan:p[1]}).then(r=>{
+    const t={w:0,h:0,i:0,s:0,a:0};
+    ((r.info&&r.info.rows)||[]).forEach(g=>{t.w+=+g.w||0;t.h+=+g.h||0;t.i+=+g.i||0;t.s+=+g.s||0;t.a+=+g.a||0;});
+    return t;});
+  /* harian ustadz (untuk mingguan): dibaca langsung dari data periode itu tanpa mengubah data aplikasi yang sedang aktif */
+  return gsCall('state',TOKEN,{vp:p[1],ar:S.ar}).then(r=>{
+    const s=r&&r.ok&&r.data;
+    if(!s||(s.vp&&s.vp!==p[1]))throw new Error('periode tidak tersedia');
+    const ab=s.AB||{},jd=s.JD||{},gs=(s.G||[]).filter(g=>hasR(g,'USTADZ')),ids={};
+    gs.forEach(g=>{ids[g.id]=1;});
+    const d={},ld=lastDay(p[1]);
+    for(let n=1;n<=ld;n++){
+      const t=p[1]+'-'+String(n).padStart(2,'0'),dw=wd(t);
+      d[t]={w:gs.filter(g=>(jd[g.id]||[]).indexOf(dw)>=0).length,h:0,i:0,s:0,a:0};
+    }
+    Object.keys(ab).forEach(k=>{
+      const q=k.split('|'),e=d[q[0]];
+      if(!e||!ids[q[1]])return;
+      const v=ab[k];
+      if(v==='Hadir')e.h++;else if(v==='Izin')e.i++;else if(v==='Sakit')e.s++;else if(v==='Alpa')e.a++;});
+    return d;});
+}
+function hgPump(){
+  while(HGRUN<3&&HGQL.length){
+    const k=HGQL.shift();HGRUN++;
+    hgFetch(k).then(d=>{HGC[k]=d;},()=>{if(HGC[k]===undefined)HGC[k]=null;}).then(()=>{
+      HGT[k]=Date.now();delete HGP[k];HGRUN--;hgPump();
+      if(!HGQL.length&&!HGRUN&&hgHomeOn())render(true);
+    });
+  }
+}
+function hgLoad(keys){
+  const now=YM();
+  keys.forEach(k=>{
+    if(HGP[k])return;
+    const fresh=HGC[k]!==undefined&&!(k.slice(-7)===now&&Date.now()-(HGT[k]||0)>120000);
+    if(fresh)return;
+    HGP[k]=1;HGQL.push(k);
+  });
+  hgPump();
+}
+function hgSet(w,v){if(w==='m')HGM=v;else if(w==='s')HGS=v;else HGK=v;render(true);}
+function hgHead(kl){
+  const sel=(lb,fn,opts,cur)=>`<label class="ln-l"><span>${lb}</span><select class="in" onchange="hgSet('${fn}',this.value)" aria-label="${lb}">${opts.map(o=>`<option value="${esc(o[0])}"${o[0]===cur?' selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`;
+  let h=sel('Rentang waktu','m',[['w','Per minggu (12 minggu terakhir)'],['m','Per bulan (12 bulan terakhir)'],['p','Per periode ajaran (semester)']],HGM);
+  if(HGM==='p')h+=sel('Periode ajaran','s',hphSems(4).map(x=>[x.k,x.l]),HGS);
+  if(kl&&kl.length>1)h+=sel('Kelas','k',[['','Semua kelas']].concat(kl.map(k=>[k,'Kelas '+k])),HGK);
+  return `<div class="ln-f" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${h}</div>`;
+}
+function hgLine(){
+  const u=S.user;
+  if(HGU!==u.id){HGC={};HGT={};HGP={};HGQL=[];HGKL=null;HGKLB=false;HGK='';HGU=u.id;}
+  const guru=hgGuru();
+  const base={id:'hg',cls:' mt',max:100,unit:'%',rngFn:'hgSet'};
+  const per={w:'minggu',m:'bulan',p:'bulan dalam periode ajaran'}[HGM];
+  base.title=guru?'Kehadiran santri di kelas Anda':'Kehadiran ustadz';
+  base.sub=(guru?'Persentase kehadiran santri per ':'Persentase kehadiran ustadz terhadap hari terjadwal per ')+per+' (%)';
+  let kl=null;
+  if(guru){
+    if(HGKL===null&&!HGKLB){
+      HGKLB=true;
+      rpc('absKelasList',{}).then(r=>{HGKL=(r.info&&r.info.k)||[];HGKLB=false;if(hgHomeOn())render(true);})
+        .catch(()=>{HGKL=[];HGKLB=false;if(hgHomeOn())render(true);});
+    }
+    kl=HGKL;
+    if(kl===null)return lnMulti(Object.assign(base,{head:hgHead(null),loading:true,series:[],ms:[]}));
+    if(HGK&&kl.indexOf(HGK)<0)HGK='';
+    if(!kl.length)return lnMulti(Object.assign(base,{head:'',err:'Belum ada kelas santri yang Anda ampu.',series:[],ms:[]}));
+  }
+  const bk=hgBuckets(),ms=bk.map((b,i)=>String(i)),head=hgHead(kl);
+  const months=[...new Set(bk.reduce((a,b)=>a.concat(b.ms),[]))];
+  const pre=guru?'K':HGM==='w'?'D':'M';
+  const classes=guru?(HGK?[HGK]:kl):[''];
+  const keys=[];
+  classes.forEach(k=>months.forEach(m=>keys.push(pre+'|'+(guru?k+'|':'')+m)));
+  hgLoad(keys);
+  const common=Object.assign(base,{head:head,ms:ms,xs:bk});
+  if(keys.some(k=>HGC[k]===undefined))return lnMulti(Object.assign(common,{loading:true,series:[]}));
+  if(keys.every(k=>HGC[k]===null))return lnMulti(Object.assign(common,{err:'Data kehadiran belum bisa dimuat. Coba muat ulang halaman.',series:[]}));
+  const pc=(a,b)=>b>0?Math.round(a/b*1000)/10:null;
+  let series;
+  if(guru){
+    const v={H:[],B:[],A:[]};
+    bk.forEach(b=>{
+      let H=0,B=0,A=0;
+      classes.forEach(k=>b.ms.forEach(m=>{
+        const d=HGC['K|'+k+'|'+m];if(!d)return;
+        Object.keys(d).forEach(t=>{if(t>=b.a&&t<=b.b){H+=d[t].H;B+=d[t].B;A+=d[t].A;}});}));
+      const tot=H+B+A;v.H.push(pc(H,tot));v.B.push(pc(B,tot));v.A.push(pc(A,tot));
+    });
+    series=[{k:'H',l:'Hadir',col:'#16a34a',vals:v.H},{k:'B',l:'Bolos',col:'#d97706',vals:v.B},{k:'A',l:'Alpa',col:'#dc2626',vals:v.A}];
+  }else{
+    const v={h:[],i:[],s:[],a:[]};
+    bk.forEach(b=>{
+      const t={w:0,h:0,i:0,s:0,a:0};
+      b.ms.forEach(m=>{
+        const d=HGC[pre+'|'+m];if(!d)return;
+        if(pre==='M'){['w','h','i','s','a'].forEach(q=>{t[q]+=d[q];});}
+        else Object.keys(d).forEach(x=>{if(x>=b.a&&x<=b.b)['w','h','i','s','a'].forEach(q=>{t[q]+=d[x][q];});});
+      });
+      ['h','i','s','a'].forEach(q=>v[q].push(pc(t[q],t.w)));
+    });
+    series=[{k:'h',l:'Hadir',col:'#16a34a',vals:v.h},{k:'i',l:'Izin',col:'#2563eb',vals:v.i},{k:'s',l:'Sakit',col:'#d97706',vals:v.s},{k:'a',l:'Alpa',col:'#dc2626',vals:v.a}];
+  }
+  return lnMulti(Object.assign(common,{series:series}));
+}
 function homePerf(cs){
-  /* hanya Ustadz yang memiliki diagram; Admin, Pimpinan, dan role lain tidak */
-  return S.user.r==='USTADZ'?hpfLine():'';
+  /* Ustadz: kehadiran santri di kelasnya; Admin & Pimpinan: kehadiran ustadz */
+  return HGON()?hgLine():'';
 }
 /* ===== Beranda: kartu statistik sesuai role (gaya E-MONEY) ===== */
 function homeCards(){
@@ -3370,12 +3524,40 @@ function quickGrid(nav){
   const tail=ql('Slip Honor','slip','lsh')+ql('Perpus Digital','lib','lpd')+mt('About Me','me',"go('aboutme')").replace('sh-q sh-mo','sh-q sh-mo sh-me')+mt('Keluar','out',"logout()").replace('sh-q sh-mo','sh-q sh-mo sh-x sh-out');
   return nav.length?`<div class="sh-qg">${mob}${shown.map(n=>tile(n,0)).join('')}${rest.map(n=>tile(n,1)).join('')}${tail}${more}</div>`:'';
 }
+/* Kartu saldo Home (gaya My BCA): nominal bisa disembunyikan, klik kartu -> Cashflow */
+let HSAL=null,HSALF=false,HSALV=(()=>{try{return localStorage.getItem('hsv')==='1';}catch(e){return false;}})();
+const halOk=()=>!!S.user&&!S.user.mc;
+const halTxt=()=>!HSALV?'Rp •••••••••':HSAL===null?'Memuat…':HSAL==='err'?'Gagal memuat':rpH(HSAL);
+function halLoad(){
+  HSALF=true;
+  rpc('kasRekap',{bulan:YM()}).then(r=>{HSAL=r.info.saldoAkhir;halPaint();}).catch(()=>{HSAL='err';halPaint();});
+}
+function halPaint(){
+  const n=document.getElementById('hsn'),b=document.getElementById('hsb');
+  if(n)n.textContent=halTxt();
+  if(b){const t=HSALV?'Sembunyikan saldo':'Tampilkan saldo';b.innerHTML=ico(HSALV?'eyeoff':'eye');b.setAttribute('aria-label',t);b.title=t;}
+}
+function halTog(ev){
+  if(ev){ev.stopPropagation();ev.preventDefault();}
+  HSALV=!HSALV;
+  try{localStorage.setItem('hsv',HSALV?'1':'0');}catch(e){}
+  halPaint();
+}
+function halCard(){
+  if(!halOk())return '';
+  if(!HSALF)halLoad();
+  const t=HSALV?'Sembunyikan saldo':'Tampilkan saldo';
+  return `<div class="hs-c" role="button" tabindex="0" onclick="go('kas')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();go('kas')}" aria-label="Saldo kas, buka Cashflow">`+
+    `<div class="hs-t"><span class="hs-l">${ico('wallet')}<span>Saldo Kas</span></span><span class="hs-m">Cashflow ${ico('chevr')}</span></div>`+
+    `<div class="hs-b"><b id="hsn" class="hs-n">${halTxt()}</b><button type="button" id="hsb" class="hs-e" onclick="halTog(event)" aria-label="${t}" title="${t}">${ico(HSALV?'eyeoff':'eye')}</button></div>`+
+    `<div class="hs-f">Saldo akhir bulan berjalan</div></div>`;
+}
 function vHome(){
   if(S.user.mc)return vUstadz();
   const nav=navItems().filter(n=>n.k!=='dbd'&&n.k!=='usulan'&&n.k!=='inbox');
   const grid=quickGrid(nav);
-  const showChart=S.user.r==='USTADZ';
-  return (grid?`<h3 class="sh-h">Quick Menu</h3>`:'')+grid+(showChart?`<h3 class="sh-h">Progress Graph</h3><div class="pf-w pf-2">${homePerf([])}</div>`:(!grid?'<div class="card mu" style="margin-top:12px">Belum ada ringkasan untuk role ini.</div>':''));
+  const showChart=HGON();
+  return halCard()+(grid?`<h3 class="sh-h">Quick Menu</h3>`:'')+grid+(showChart?`<h3 class="sh-h">Progress Graph</h3><div class="pf-w" style="grid-template-columns:minmax(0,1fr)">${homePerf([])}</div>`:(!grid?'<div class="card mu" style="margin-top:12px">Belum ada ringkasan untuk role ini.</div>':''));
 }
 
 /* ===== Dashboard: rekap perangkat ajar, rekap soal, absen ustadz, absensi kelas, ranking ===== */
@@ -5093,9 +5275,9 @@ const wBulanList=d=>{
 };
 const wAvg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length*100)/100:null;
 function vWali(){
-  const al=['dash','wnilai','wabs'];
+  const al=['dash','wnilai','wabs','kas'];
   if(al.indexOf(S.tab)<0)S.tab='dash';
-  return({dash:wDash,wjdw:wJadwal,wnilai:wNilai,wabs:wAbs}[S.tab]||wDash)();
+  return({dash:wDash,wjdw:wJadwal,wnilai:wNilai,wabs:wAbs,kas:vKas}[S.tab]||wDash)();
 }
 /* Jadwal pelajaran wali murid: tampilan sama seperti jadwal mapel admin, tetapi hanya-baca */
 function wJdData(d){
@@ -5159,7 +5341,7 @@ function wDash(){
   (d.jdg||[]).forEach(x=>{(jdg[x.h]=jdg[x.h]||[]).push(x);});
   const hari=Object.keys(jdg).map(Number).sort((a,b)=>a-b);
   const nt=(NT||[]).slice(0,6);
-  return wQuick()+`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Ringkasan perkembangan anak</h2></div>`+
+  return halCard()+wQuick()+`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Ringkasan perkembangan anak</h2></div>`+
   `<div class="card"><div class="row" style="gap:14px;align-items:center;flex-wrap:wrap">${logoPv('')}<div><b style="font-size:1.05rem">${esc(sw.n||'-')}</b><div class="mu mt">Kelas ${esc(sw.k||'-')} · NISN ${esc(sw.nisn||'-')}</div>`+
     `</div></div>`+
     `<div class="stats mt">${stats.map(x=>`<div class="stat ${x.k}"><b>${x.v}</b><span>${esc(x.l)}</span>${x.s?`<div class="mu" style="font-size:.72rem">${esc(x.s)}</div>`:''}</div>`).join('')}</div></div>`+
@@ -5234,6 +5416,7 @@ function render(keep){
         :S.view==='nilai'?vNilai()
         :S.view==='soal'?vSoal()
         :S.view==='rklap'?vDbd()
+        :S.view==='kas'?vKas()
         :vHome())
       :S.user.r==='WALIMURID'?vWali()
       :vAdmin());
@@ -5515,6 +5698,22 @@ if('serviceWorker' in navigator){fetch('/sw.js',{method:'HEAD'}).then(function(r
 .sh-qg:not(.open) .sh-x{display:none}
 .sh-qg.open .sh-more .sh-qi{background:var(--spl);color:var(--pr)}
 .sh-h{font-size:.95rem;font-weight:700;color:var(--pr);margin:4px 2px 8px}
+.hs-c{position:relative;overflow:hidden;cursor:pointer;color:#fff;border-radius:18px;padding:16px 18px 14px;margin:0 0 18px;background:linear-gradient(135deg,var(--pr),var(--pr2));box-shadow:0 12px 26px -14px var(--pr2);-webkit-tap-highlight-color:transparent;transition:transform .15s}
+.hs-c:active{transform:scale(.985)}
+.hs-c:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.hs-c::before,.hs-c::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.08);pointer-events:none}
+.hs-c::before{width:150px;height:150px;right:-40px;top:-60px}
+.hs-c::after{width:110px;height:110px;right:50px;bottom:-70px}
+.hs-t,.hs-b{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:1}
+.hs-l{display:inline-flex;align-items:center;gap:8px;font-size:.8rem;font-weight:600;opacity:.92}
+.hs-m{display:inline-flex;align-items:center;gap:6px;font-size:.72rem;font-weight:600;background:rgba(255,255,255,.18);padding:4px 10px;border-radius:99px}
+.hs-m .fi{font-size:.62rem}
+.hs-b{margin-top:10px}
+.hs-n{font-size:1.55rem;font-weight:800;letter-spacing:.3px;line-height:1.2;min-width:0;overflow-wrap:anywhere}
+.hs-e{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:1rem;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hs-e:active{background:rgba(255,255,255,.3)}
+.hs-f{position:relative;z-index:1;margin-top:6px;font-size:.68rem;opacity:.8}
+
 .about .ab-tg{margin-top:6px}
 .b-in{background:color-mix(in srgb,var(--pr) 12%,var(--card));color:var(--pr)}
 
