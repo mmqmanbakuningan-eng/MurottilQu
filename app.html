@@ -3222,7 +3222,12 @@ function lnCard(o){
 }
 /* diagram multi-garis: satu indikator = satu garis berwarna. o={id,title,sub,rngFn,rng,ms,series:[{k,l,col,dash,vals}],max,unit,loading,cls} */
 /* card diagram dapat dibuka/ditutup (diciutkan); pilihan diingat di perangkat */
-const pfHead=(id,title,sub)=>`<div class="pf-h"><b>${esc(title)}</b><span class="mu">${esc(sub)}</span></div>`;
+const PF_ICO={hg:['fa-chart-line','green'],wph:['fa-user-graduate','blue'],hpm:['fa-chart-column','blue'],hps:['fa-calendar-check','purple']};
+const pfHead=(id,title,sub)=>{const c=PF_ICO[id]||['fa-chart-simple','blue'];
+  return `<div class="pf-h cc-head"><div class="cc-title"><i class="fa-solid ${c[0]} cc-ic-${c[1]}" aria-hidden="true"></i><b>${esc(title)}</b></div><div class="cc-sub">${esc(sub)}</div></div>`;};
+/* state kosong / gagal (ikon + pesan) dan angka utama kartu grafik */
+const ccEmpty=(icon,msg)=>`<div class="cc-empty"><i class="fa-solid ${icon}" aria-hidden="true"></i><span>${msg}</span></div>`;
+const ccHero=(lbl,v)=>`<div class="cc-val">${v===null||v===undefined?'—':v+'%'}<span class="cc-vl">${esc(lbl)}</span></div>`;
 const pfBody=(id,x)=>`<div class="pf-bd">${x}</div>`;
 let LNHID={};
 function lnTog(id,k){const h=LNHID[id]||(LNHID[id]={});h[k]=!h[k];render(true);}
@@ -3231,19 +3236,24 @@ function lnMulti(o){
   const head=o.head!==undefined?o.head:`<div class="ln-f" style="grid-template-columns:1fr"><label class="ln-l"><span>Rentang waktu</span><select class="in" onchange="${o.rngFn}('r',this.value)" aria-label="Pilih rentang waktu">${[3,6,12].map(n=>`<option value="${n}"${n===o.rng?' selected':''}>${n} bulan terakhir</option>`).join('')}</select></label></div>`;
   const box=x=>`<div class="pf-c ln-c${o.cls||''}">${pfHead(o.id,o.title,o.sub)}${pfBody(o.id,head+x)}</div>`;
   if(o.loading)return box(`<div class="mu ln-e">${lbar('Memuat data…')}</div>`);
-  if(o.err)return box(`<div class="mu ln-e">${esc(o.err)}</div>`);
+  if(o.err)return box(ccEmpty(/^Belum/.test(o.err)?'fa-chart-simple':'fa-triangle-exclamation',esc(o.err)));
   const all=o.series,ms=o.ms,n=ms.length,vis=all.filter(x=>!hid[x.k]);
-  if(!all.some(x=>x.vals.some(v=>v!==null)))return box(`<div class="mu ln-e">Belum ada data pada rentang waktu ini.</div>`);
-  const lg=`<div class="ln-lg">${all.map(x=>{let lv=null;x.vals.forEach(v=>{if(v!==null)lv=v;});
-    return `<button type="button" class="ln-lb${hid[x.k]?' off':''}" onclick="lnTog('${o.id}','${x.k}')" aria-pressed="${hid[x.k]?'false':'true'}" title="Klik untuk menampilkan/menyembunyikan garis"><i style="background:${x.col}"></i><span>${esc(x.l)}</span>${lv!==null?`<b>${fm(lv)}${U}</b>`:''}</button>`;}).join('')}</div>`;
-  const mob=!window.matchMedia||matchMedia(LN_MOB).matches,W=mob?320:900,H=mob?210:250,pl=30,pr=14,pt=20,pb=38,iw=W-pl-pr,ih=H-pt-pb,mx=o.max;
+  if(!all.some(x=>x.vals.some(v=>v!==null)))return box(ccEmpty('fa-chart-simple','Belum ada data pada rentang waktu ini.'));
+  const mainS=all[0];let mv=null,mp=null;
+  mainS.vals.forEach(v=>{if(v!==null){mp=mv;mv=v;}});
+  const dl=mv!==null&&mp!==null?Math.round((mv-mp)*10)/10:0;
+  const hero=mv===null?'':`<div class="cc-val">${fm(mv)}${U}<span class="cc-vl">${esc(mainS.l)}</span>${dl?`<span class="delta ${dl>0?'up':'down'}">${dl>0?'▲':'▼'} ${fm(Math.abs(dl))} poin</span>`:''}</div>`;
+  const lg=`<div class="cc-legend">${all.map(x=>{let lv=null;x.vals.forEach(v=>{if(v!==null)lv=v;});
+    return `<button type="button" class="cc-lg${hid[x.k]?' off':''}" onclick="lnTog('${o.id}','${x.k}')" aria-pressed="${hid[x.k]?'false':'true'}" title="Klik untuk menampilkan/menyembunyikan garis"><span class="dot" style="background:${x.col}"></span><span>${esc(x.l)}${lv!==null?' • '+fm(lv)+U:''}</span></button>`;}).join('')}</div>`;
+  const mob=!window.matchMedia||matchMedia(LN_MOB).matches,W=mob?320:900,H=130,pl=30,pr=12,pt=10,pb=32,iw=W-pl-pr,ih=H-pt-pb,mx=o.max;
   const X=i=>pl+(n===1?iw/2:i*iw/(n-1)),Y=v=>pt+(mx-Math.max(0,Math.min(mx,v)))/mx*ih;
-  let g='',lines='',xl='',pts='';
-  [0,.25,.5,.75,1].forEach(f=>{const t=mx*f;g+=`<line class="ln-g" x1="${pl}" x2="${W-pr}" y1="${Y(t)}" y2="${Y(t)}"/><text class="ln-t" x="${pl-6}" y="${Y(t)+3}" text-anchor="end">${fm(t)}</text>`;});
+  let g='',lines='',xl='',pts='',areas='';
+  const gid='lna'+(++LNUID),base=H-pb;
+  [0,.5,1].forEach(f=>{const t=mx*f;g+=`<line class="ln-g" x1="${pl}" x2="${W-pr}" y1="${Y(t)}" y2="${Y(t)}"/><text class="ln-t" x="${pl-6}" y="${Y(t)+3}" text-anchor="end">${fm(t)}</text>`;});
   vis.forEach(x=>{
     let seg=[];
     const flush=()=>{
-      if(seg.length>1){const P=seg.map(q=>[X(q[0]),Y(q[1])]);lines+=`<path class="ln-p ln-m" style="stroke:${x.col}"${x.dash?' stroke-dasharray="6 4"':''} d="${lnSmooth(P)}"/>`;}
+      if(seg.length>1){const P=seg.map(q=>[X(q[0]),Y(q[1])]);if(x===mainS)areas+=`<path class="ln-a" d="${lnSmooth(P)} L${P[P.length-1][0].toFixed(1)} ${base} L${P[0][0].toFixed(1)} ${base} Z" fill="url(#${gid})"/>`;lines+=`<path class="ln-p ln-m" style="stroke:${x.col}"${x.dash?' stroke-dasharray="6 4"':''} d="${lnSmooth(P)}"/>`;}
       else if(seg.length===1)lines+=`<circle class="ln-iso" cx="${X(seg[0][0]).toFixed(1)}" cy="${Y(seg[0][1]).toFixed(1)}" r="3.5" fill="${x.col}"/>`;
       seg=[];};
     x.vals.forEach((v,i)=>{if(v===null)flush();else seg.push([i,v]);});flush();
@@ -3268,7 +3278,7 @@ function lnMulti(o){
   });
   const alt='Grafik multi garis: '+all.map(x=>x.l).join(', ');
   const none=vis.length?'':`<text class="ln-t" x="${W/2}" y="${H/2}" text-anchor="middle">Pilih minimal satu indikator di atas</text>`;
-  return box(`${lg}<svg class="ln-svg" viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(alt)}">${g}${lines}${none}${xl}${pts}</svg>`);
+  return box(`${hero}<div class="cc-canvas-wrap"><svg class="ln-svg" viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(alt)}"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mainS.col}" stop-opacity=".2"/><stop offset="1" stop-color="${mainS.col}" stop-opacity="0"/></linearGradient></defs>${g}${areas}${lines}${none}${xl}${pts}</svg></div>${lg}`);
 }
 const lnColHi=(a,b)=>v=>v>=a?'var(--ok,#16a34a)':v>=b?'var(--wa,#d97706)':'var(--er,#dc2626)';
 /* Ustadz: perbandingan performa */
@@ -3301,27 +3311,28 @@ function hpfLine(){
   if(!sems.some(x=>x.k===HPHS))HPHS=sems[0].k;
   const sm=sems.find(x=>x.k===HPHS);
   hphLoad([HPHM].concat(sm.ms));
-  const card=(id,title,sub,sel,body)=>`<div class="pf-c ln-c">${pfHead(id,title,sub)}${pfBody(id,sel+body)}</div>`;
+  const card=(id,title,sub,sel,body,hero)=>`<div class="pf-c ln-c">${pfHead(id,title,sub)}${pfBody(id,sel+(hero||'')+body)}</div>`;
   const dd=(lb,fn,opts,cur)=>`<div class="ln-f" style="grid-template-columns:1fr"><label class="ln-l"><span>${lb}</span><select class="in" onchange="hphSet('${fn}',this.value)" aria-label="${lb}">${opts.map(o=>`<option value="${o[0]}"${o[0]===cur?' selected':''}>${esc(o[1])}</option>`).join('')}</select></label></div>`;
   /* per periode (bulan) */
   const row=HPH[HPHM];
   const b1=row===undefined?`<div class="mu ln-e">${lbar('Memuat data…')}</div>`
-    :!row?`<div class="mu ln-e">Belum ada data pada ${esc(bulanL(HPHM))}.</div>`
+    :!row?ccEmpty('fa-chart-simple','Belum ada data pada '+esc(bulanL(HPHM))+'.')
     :hpfBars(c=>hphVal(row,c),'Capaian per tugas/kewajiban, '+bulanL(HPHM));
-  const c1=card('hpm','Per periode (bulan)','Capaian tiap tugas/kewajiban pada bulan terpilih (%)',dd('Bulan','m',mo.map(m=>[m,bulanL(m)]),HPHM),b1);
+  const c1=card('hpm','Per periode (bulan)','Capaian tiap tugas/kewajiban pada bulan terpilih (%)',dd('Bulan','m',mo.map(m=>[m,bulanL(m)]),HPHM),b1,row?ccHero('Skor total',hphVal(row,'skor')):'');
   /* per semester: rata-rata capaian bulanan yang ada datanya */
   const rows=sm.ms.map(m=>HPH[m]);
-  let b2;
+  let b2,h2='';
   if(rows.some(r=>r===undefined))b2=`<div class="mu ln-e">${lbar('Memuat data…')}</div>`;
   else{
     const ok=rows.filter(Boolean);
-    if(!ok.length)b2=`<div class="mu ln-e">Belum ada data pada semester ${esc(sm.l)}.</div>`;
+    if(!ok.length)b2=ccEmpty('fa-chart-simple','Belum ada data pada semester '+esc(sm.l)+'.');
     else{
       const avg=c=>{const v=ok.map(r=>hphVal(r,c)).filter(x=>x!==null);return v.length?Math.round(v.reduce((a,x)=>a+x,0)/v.length):null;};
+      h2=ccHero('Skor total',avg('skor'));
       b2=hpfBars(avg,'Rata-rata capaian per tugas/kewajiban, semester '+sm.l)+`<p class="mu" style="font-size:.72rem;margin:8px 0 0">Rata-rata dari ${ok.length} bulan yang ada datanya.</p>`;
     }
   }
-  const c2=card('hps','Per semester','Rata-rata capaian tiap tugas/kewajiban pada semester terpilih (%)',dd('Semester','s',sems.map(x=>[x.k,x.l]),HPHS),b2);
+  const c2=card('hps','Per semester','Rata-rata capaian tiap tugas/kewajiban pada semester terpilih (%)',dd('Semester','s',sems.map(x=>[x.k,x.l]),HPHS),b2,h2);
   return c1+c2;
 }
 /* Wali murid: perkembangan anak (absensi per bulan) */
@@ -3527,7 +3538,8 @@ function quickGrid(nav){
 /* Kartu saldo Home (gaya My BCA): nominal bisa disembunyikan, klik kartu -> Cashflow */
 let HSAL=null,HSALF=false,HSALV=(()=>{try{return localStorage.getItem('hsv')==='1';}catch(e){return false;}})();
 const halOk=()=>!!S.user&&!S.user.mc;
-const halTxt=()=>!HSALV?'Rp •••••••••':HSAL===null?'Memuat…':HSAL==='err'?'Gagal memuat':rpH(HSAL);
+const halNeg=()=>HSALV&&typeof HSAL==='number'&&HSAL<0;
+const halTxt=()=>!HSALV?'Rp •••••••••':HSAL===null?'Memuat…':HSAL==='err'?'Gagal memuat':rpH(HSAL).replace('Rp','Rp ');
 function halLoad(){
   HSALF=true;
   rpc('kasRekap',{bulan:YM()}).then(r=>{HSAL=r.info.saldoAkhir;halPaint();}).catch(()=>{HSAL='err';halPaint();});
@@ -3535,6 +3547,7 @@ function halLoad(){
 function halPaint(){
   const n=document.getElementById('hsn'),b=document.getElementById('hsb');
   if(n)n.textContent=halTxt();
+  const ca=document.getElementById('atm');if(ca)ca.classList.toggle('neg',halNeg());
   if(b){const t=HSALV?'Sembunyikan saldo':'Tampilkan saldo';b.innerHTML=ico(HSALV?'eyeoff':'eye');b.setAttribute('aria-label',t);b.title=t;}
 }
 function halTog(ev){
@@ -3547,10 +3560,11 @@ function halCard(){
   if(!halOk())return '';
   if(!HSALF)halLoad();
   const t=HSALV?'Sembunyikan saldo':'Tampilkan saldo';
-  return `<div class="hs-c" role="button" tabindex="0" onclick="go('kas')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();go('kas')}" aria-label="Saldo kas, buka Cashflow">`+
-    `<div class="hs-t"><span class="hs-l">${ico('wallet')}<span>Saldo Kas</span></span><span class="hs-m">Cashflow ${ico('chevr')}</span></div>`+
-    `<div class="hs-b"><b id="hsn" class="hs-n">${halTxt()}</b><button type="button" id="hsb" class="hs-e" onclick="halTog(event)" aria-label="${t}" title="${t}">${ico(HSALV?'eyeoff':'eye')}</button></div>`+
-    `<div class="hs-f">Saldo akhir bulan berjalan</div></div>`;
+  return `<div class="atm-card${halNeg()?' neg':''}" id="atm" role="button" tabindex="0" onclick="go('kas')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();go('kas')}" aria-label="Saldo kas, buka Cashflow">`+
+    `<div class="atm-top"><div class="atm-brand"><b>${esc(CFG.nama||'')}</b><span>Saldo akhir bulan berjalan</span></div><i class="fa-solid fa-wifi atm-nfc" aria-hidden="true"></i></div>`+
+    `<div class="atm-chip" aria-hidden="true"></div>`+
+    `<div class="atm-mid"><div class="atm-lbl">Saldo Kas</div><div class="atm-value-row"><div class="atm-value" id="hsn">${halTxt()}</div><button type="button" id="hsb" class="atm-eye" onclick="halTog(event)" aria-label="${t}" title="${t}">${ico(HSALV?'eyeoff':'eye')}</button></div></div>`+
+    `<div class="atm-foot"><div class="atm-holder">${esc(CFG.sek||CFG.nama||'')}</div><span class="atm-go">Cashflow ${ico('chevr')}</span></div></div>`;
 }
 function vHome(){
   if(S.user.mc)return vUstadz();
@@ -5698,21 +5712,47 @@ if('serviceWorker' in navigator){fetch('/sw.js',{method:'HEAD'}).then(function(r
 .sh-qg:not(.open) .sh-x{display:none}
 .sh-qg.open .sh-more .sh-qi{background:var(--spl);color:var(--pr)}
 .sh-h{font-size:.95rem;font-weight:700;color:var(--pr);margin:4px 2px 8px}
-.hs-c{position:relative;overflow:hidden;cursor:pointer;color:#fff;border-radius:18px;padding:16px 18px 14px;margin:0 0 18px;background:linear-gradient(135deg,var(--pr),var(--pr2));box-shadow:0 12px 26px -14px var(--pr2);-webkit-tap-highlight-color:transparent;transition:transform .15s}
-.hs-c:active{transform:scale(.985)}
-.hs-c:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
-.hs-c::before,.hs-c::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.08);pointer-events:none}
-.hs-c::before{width:150px;height:150px;right:-40px;top:-60px}
-.hs-c::after{width:110px;height:110px;right:50px;bottom:-70px}
-.hs-t,.hs-b{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:1}
-.hs-l{display:inline-flex;align-items:center;gap:8px;font-size:.8rem;font-weight:600;opacity:.92}
-.hs-m{display:inline-flex;align-items:center;gap:6px;font-size:.72rem;font-weight:600;background:rgba(255,255,255,.18);padding:4px 10px;border-radius:99px}
-.hs-m .fi{font-size:.62rem}
-.hs-b{margin-top:10px}
-.hs-n{font-size:1.55rem;font-weight:800;letter-spacing:.3px;line-height:1.2;min-width:0;overflow-wrap:anywhere}
-.hs-e{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:1rem;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.hs-e:active{background:rgba(255,255,255,.3)}
-.hs-f{position:relative;z-index:1;margin-top:6px;font-size:.68rem;opacity:.8}
+/* ===== Kartu ATM (panduan skill atm-card-chart-cards-ui, bagian A) ===== */
+:root{--atm-from:#08805f;--atm-mid:#00674F;--atm-to:#003d2f;--atm-shadow:rgba(0,61,47,.35)}
+.atm-card{position:relative;overflow:hidden;width:100%;max-width:400px;aspect-ratio:1.586/1;min-height:190px;margin:0 0 18px;
+  border-radius:20px;padding:18px 20px;color:#fff;
+  background:linear-gradient(135deg,var(--atm-from) 0%,var(--atm-mid) 48%,var(--atm-to) 100%);
+  box-shadow:0 14px 32px var(--atm-shadow),inset 0 1px 0 rgba(255,255,255,.25);
+  display:flex;flex-direction:column;justify-content:space-between;
+  transition:transform .2s;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.atm-card:active{transform:scale(.98)}
+.atm-card:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.atm-card>*{position:relative;z-index:1}
+.atm-card::before{content:"";position:absolute;right:-70px;top:-90px;width:280px;height:280px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.24),rgba(255,255,255,0) 70%);pointer-events:none}
+.atm-card::after{content:"";position:absolute;left:-100px;bottom:-130px;width:330px;height:330px;border-radius:50%;
+  border:40px solid rgba(255,255,255,.06);pointer-events:none}
+.atm-top{display:flex;justify-content:space-between;align-items:flex-start}
+.atm-brand b{display:block;font-size:1.05rem;font-weight:800;letter-spacing:.06em;font-style:italic}
+.atm-brand span{display:block;font-size:.55rem;opacity:.8;letter-spacing:.04em;margin-top:1px}
+.atm-nfc{font-size:1.15rem;opacity:.9;transform:rotate(90deg)}
+.atm-chip{width:42px;height:31px;border-radius:7px;position:relative;overflow:hidden;
+  background:linear-gradient(135deg,#f6e3a1,#d7a93c 55%,#f1d27a);
+  box-shadow:inset 0 0 0 1px rgba(120,80,0,.35)}
+.atm-chip::before{content:"";position:absolute;inset:0;
+  background:
+   linear-gradient(90deg,transparent 31%,rgba(120,80,0,.35) 32%,transparent 34%,transparent 65%,rgba(120,80,0,.35) 66%,transparent 68%),
+   linear-gradient(0deg,transparent 46%,rgba(120,80,0,.35) 48%,transparent 52%)}
+.atm-lbl{font-size:.62rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;opacity:.8}
+.atm-value-row{display:flex;align-items:center;gap:10px;margin-top:2px}
+.atm-value{font-size:clamp(1.35rem,6.5vw,1.85rem);font-weight:800;letter-spacing:.02em;
+  text-shadow:0 2px 6px rgba(0,0,0,.25);word-break:break-word;min-width:0}
+.atm-eye{position:relative;flex:none;width:28px;height:28px;border:none;border-radius:50%;cursor:pointer;color:#fff;
+  background:rgba(255,255,255,.18);display:inline-flex;align-items:center;justify-content:center;
+  font-size:.78rem;transition:background .15s;-webkit-tap-highlight-color:transparent}
+.atm-eye::after{content:"";position:absolute;inset:-8px}
+.atm-eye:hover{background:rgba(255,255,255,.3)}.atm-eye:active{transform:scale(.9)}
+.atm-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;
+  font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.atm-holder{min-width:0;line-height:1.35;font-size:.68rem;letter-spacing:.07em}
+.atm-go{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:.6rem;font-weight:600;letter-spacing:.06em;opacity:.85}
+.atm-go .fi{font-size:.55rem}
+.atm-card.neg .atm-value{color:#ffd2d2}
 
 .about .ab-tg{margin-top:6px}
 .b-in{background:color-mix(in srgb,var(--pr) 12%,var(--card));color:var(--pr)}
@@ -5874,6 +5914,52 @@ body:not(.has-sb)::before{content:"";position:fixed;inset:0;z-index:-1;pointer-e
 .ln-d{display:inline-flex;align-items:center;gap:3px;padding:3px 9px;border-radius:99px;font-size:.68rem;font-weight:600;background:var(--bg);color:var(--mu)}
 .ln-d.up{color:var(--ok,#16a34a);background:color-mix(in srgb,var(--ok,#16a34a) 12%,#fff)}
 .ln-d.dn{color:var(--er,#dc2626);background:color-mix(in srgb,var(--er,#dc2626) 12%,#fff)}
+</style>
+<style id="chart-cards">
+/* ===== Kartu grafik (panduan skill atm-card-chart-cards-ui, bagian B) ===== */
+.pf-w{gap:14px}
+.pf-c{background:#fff;border:0;border-radius:24px;padding:18px 16px 14px;position:relative;overflow:hidden;
+  box-shadow:0 1px 3px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);transition:box-shadow .2s ease}
+.pf-c:hover{box-shadow:0 2px 6px rgba(0,0,0,.06),0 12px 32px rgba(0,0,0,.08)}
+.pf-h.cc-head{display:block;margin-bottom:8px}
+.cc-title{display:flex;align-items:center;gap:8px}
+.pf-h .cc-title b{font-size:.86rem;font-weight:700;color:#1d1d1f;letter-spacing:-.01em;line-height:1.3}
+.cc-title i{flex:none;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;font-size:.78rem}
+.cc-sub{font-size:.65rem;color:#86868b;margin-top:2px;font-weight:500}
+.cc-title+.cc-sub{margin-left:36px}
+.cc-ic-blue{background:#0a84ff15;color:#0a84ff}
+.cc-ic-pink{background:#ff375f15;color:#ff375f}
+.cc-ic-purple{background:#bf5af215;color:#bf5af2}
+.cc-ic-green{background:#30d15815;color:#1fa84a}
+.cc-ic-orange{background:#ff9f0a15;color:#e08600}
+.cc-val{font-size:1.4rem;font-weight:700;color:#1d1d1f;letter-spacing:-.02em;margin-top:6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 0}
+.cc-val .cc-vl{font-size:.7rem;font-weight:600;color:#86868b;letter-spacing:0;margin-left:8px}
+.cc-val .delta{font-size:.65rem;font-weight:600;margin-left:6px;padding:2px 7px;border-radius:8px;letter-spacing:0}
+.cc-val .delta.up{color:var(--ok,#059669);background:#30d15818}
+.cc-val .delta.down{color:var(--er,#dc2626);background:#ff375f15}
+.cc-canvas-wrap{position:relative;margin-top:8px}
+.cc-legend{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:8px}
+.cc-lg{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:.65rem;font-weight:500;color:#6e6e73;
+  background:transparent;border:0;padding:4px 6px;border-radius:8px;cursor:pointer;max-width:100%;-webkit-tap-highlight-color:transparent}
+.cc-lg:hover{background:#f2f2f7}
+.cc-lg .dot{width:8px;height:8px;border-radius:3px;flex:none}
+.cc-lg.off{opacity:.4}.cc-lg.off span{text-decoration:line-through}
+.cc-lg:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
+.cc-empty{min-height:130px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;color:#86868b;font-size:.7rem;text-align:center;padding:0 12px}
+.cc-empty i{font-size:1.8rem;opacity:.4}
+.ln-e{min-height:130px;display:flex;align-items:center;justify-content:center;padding:0}
+/* garis & sumbu */
+.ln-g{stroke:rgba(118,118,128,.12);opacity:1}
+.ln-t{fill:#86868b;font-size:9px;font-weight:500}
+.ln-p.ln-m{stroke-width:2.5}
+.ln-tt rect{fill:rgba(28,28,30,.92)}
+/* batang: gradien atas pekat -> bawah 40%, sudut membulat 6px */
+.pf-b{gap:8px}
+.pf-col{background:transparent;border-radius:6px;overflow:visible;border-bottom:1px solid rgba(118,118,128,.18)}
+.pf-col i{border-radius:6px;background:linear-gradient(180deg,var(--bc),color-mix(in srgb,var(--bc) 40%,transparent))}
+.pf-v{font-size:.7rem;font-weight:600;color:#1d1d1f}
+.pf-l{font-size:.65rem;color:#86868b;font-weight:500}
+@media(max-width:380px){.pf-c{padding:14px 12px 10px;border-radius:20px}.cc-val{font-size:1.2rem}.pf-col{height:110px}}
 </style>
 <style id="hero-avatar">
 /* Foto profil di header: tampil lagi & membuka About Me */
