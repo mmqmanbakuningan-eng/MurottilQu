@@ -359,7 +359,6 @@ function card(){
   var e=get(),A=e.accent.toUpperCase(),T=e.tint.toUpperCase(),pre=ACC.some(function(a){return a[0]===A;});
   var h='<div class="card mt" id="tm-card">'+
     '<div class="bt" style="flex-wrap:wrap;gap:8px"><div class="tm-card-tx"><h3>Tampilan &amp; Warna</h3>'+
-    '<p class="mu">Tersimpan otomatis di <b>server</b>, jadi berlaku untuk semua perangkat yang membuka aplikasi ini &mdash; bukan hanya perangkat ini. Warna utama di sini menggantikan warna primary pada kartu &ldquo;Warna aplikasi&rdquo; di bawah; saat di-reset, warna pada kartu tersebut (atau warna bawaan) dipakai lagi.</p></div>'+
     '<div class="tm-h">Mode hemat daya (HP low-spec)</div>'+
     '<div class="row" style="gap:8px;align-items:center;margin:6px 0 4px;flex-wrap:wrap"><button type="button" class="btn ghost sm" id="tm-pf" aria-pressed="'+(document.body.classList.contains('pfmt')?'true':'false')+'" onclick="ErTheme.perf()">'+(document.body.classList.contains('pfmt')?'Mode hemat: AKTIF':'Mode hemat: nonaktif')+'</button><span class="mu" style="font-size:.8rem;flex:1;min-width:200px">Mematikan efek kaca (glassmorphism), bayangan &amp; animasi agar tidak patah-patah di HP kentang. Aktif otomatis di HP low-spec.</span></div>'+
     '<div class="tm-act"><span class="tm-st" id="tm-st" role="status" aria-live="polite"></span><button type="button" class="btn ghost sm" onclick="ErTheme.reset()">Reset ke Default</button></div></div>';
@@ -390,7 +389,6 @@ function card(){
   /* backdrop / canvas aplikasi: polos, pola bergambar (ala WhatsApp/Telegram), atau gambar unggahan sendiri */
   var img=bdImgCfg();
   h+='<div class="tm-h" id="tm-hbd">Backdrop aplikasi (latar / canvas)</div>'+
-    '<p class="mu" style="margin:0 0 8px;font-size:.8rem">Pilih latar polos, pola bergambar (seperti chat WhatsApp/Telegram), atau gambar sendiri &mdash; biasanya logo atau foto. Tersimpan di server untuk semua perangkat.</p>'+
     '<div class="tm-bds" role="group" aria-labelledby="tm-hbd">';
   [['',''],['doodle','doodle'],['islami','islami'],['geometri','geometri'],['daun','daun']].forEach(function(b){
     var on=e.bd===b[0];
@@ -407,8 +405,7 @@ function card(){
     '<div class="kt-row" role="group" aria-labelledby="tm-hbc">'+
     '<input type="range" id="bc-r" min="0" max="100" step="1" value="'+bcv+'" aria-label="Kejelasan backdrop" oninput="ErTheme.pickBc(this.value)">'+
     '<span class="kt-nw"><input type="number" class="in" id="bc-n" min="0" max="100" step="1" value="'+bcv+'" inputmode="numeric" aria-label="Kejelasan backdrop 0 sampai 100" oninput="ErTheme.pickBc(this.value)"><b>%</b></span>'+
-    '<button type="button" class="btn ghost sm" onclick="ErTheme.pickBc(50)">Setel ulang</button></div>'+
-    '<p class="mu" style="margin:8px 0 0">Atur seberapa jelas gambar atau pola backdrop terlihat (dalam persen). Semakin kecil semakin samar sehingga teks lebih mudah dibaca. Tersimpan di server bersama tema lain.</p>';
+    '<button type="button" class="btn ghost sm" onclick="ErTheme.pickBc(50)">Setel ulang</button></div>'
 
   h+='<div class="tm-h">Pratinjau</div><div class="tm-pv" aria-hidden="true"><i class="tm-b1"></i><i class="tm-b2"></i>'+
     '<div class="tm-pvc"><b>Contoh popup</b><div class="mu" style="margin:2px 0 10px">Teks di atas kaca tetap mudah dibaca.</div>'+
@@ -6242,7 +6239,7 @@ function sync(v){
   var r=$('kt-r'),n=$('kt-n'),l=$('kt-l');
   if(r&&document.activeElement!==r)r.value=v;
   if(n&&document.activeElement!==n)n.value=v;
-  if(l)l.textContent='Tingkat '+v+'% \u2014 '+lbl(v)+'. Mengatur ketegasan garis tepi, bayangan, dan kontras kaca pada semua card.';
+  if(l)l.textContent='Tingkat '+v+'% \u2014 '+lbl(v)+'. ';
 }
 function set(v){
   if(v===''||v===null)return;
