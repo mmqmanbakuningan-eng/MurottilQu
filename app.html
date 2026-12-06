@@ -193,6 +193,7 @@ function bdSvg(mode){
 function bdLayer(){
   var el=document.getElementById('appbg');
   if(!el&&document.body){el=document.createElement('div');el.id='appbg';el.setAttribute('aria-hidden','true');document.body.insertBefore(el,document.body.firstChild);}
+  if(document.body&&!document.getElementById('hcov')){var hc=document.createElement('div');hc.id='hcov';hc.setAttribute('aria-hidden','true');hc.appendChild(document.createElement('i'));document.body.insertBefore(hc,document.body.firstChild);}
   return el;
 }
 function bdApply(mode){
@@ -202,14 +203,18 @@ function bdApply(mode){
   if(mode==='img')img=bdImgCfg();
   else if(mode&&mode!=='polos')img=bdSvg(mode);
   if(!el)return;
+  var hi=document.querySelector('#hcov>i');
   if(img){
-    el.style.backgroundImage='url("'+img.replace(/"/g,'%22')+'")';
-    el.style.backgroundSize=mode==='img'?'cover':'360px 360px';
+    var bi='url("'+img.replace(/"/g,'%22')+'")',bs=mode==='img'?'cover':'360px 360px',br=mode==='img'?'no-repeat':'repeat';
+    el.style.backgroundImage=bi;
+    el.style.backgroundSize=bs;
     el.style.backgroundPosition='center';
-    el.style.backgroundRepeat=mode==='img'?'no-repeat':'repeat';
+    el.style.backgroundRepeat=br;
     el.style.backgroundAttachment='fixed';
+    if(hi){hi.style.backgroundImage=bi;hi.style.backgroundSize=bs;hi.style.backgroundPosition='center';hi.style.backgroundRepeat=br;}
   }else{
     el.style.backgroundImage='none';
+    if(hi)hi.style.backgroundImage='none';
   }
 }
 
@@ -1130,11 +1135,15 @@ body:has(.ov.show){overflow:hidden}
 
 /* Penutup solid di belakang header (hero): konten yang naik melewati header tidak terlihat.
    z-index 39 < hero (40), jadi sudut membulat hero ikut tertutup; warna = latar halaman (fixed) agar menyatu. */
-body.has-sb::after{content:"";position:fixed;inset:0;z-index:39;pointer-events:none;
-  --hcv:calc(74px + 30px + env(safe-area-inset-top,0px));
+body.has-sb{--hcv:calc(74px + 30px + env(safe-area-inset-top,0px))}
+#hcov{display:none;position:fixed;inset:0;z-index:39;pointer-events:none;overflow:hidden;
   background:var(--gl-amb,none),var(--page);
-  -webkit-clip-path:inset(0 0 calc(100% - var(--hcv)) 0);clip-path:inset(0 0 calc(100% - var(--hcv)) 0)}
-body.sb-open::after{display:none}
+  -webkit-clip-path:inset(0 0 calc(100% - var(--hcv,0px)) 0);clip-path:inset(0 0 calc(100% - var(--hcv,0px)) 0)}
+body.has-sb #hcov{display:block}
+body.sb-open #hcov{display:none}
+/* lapisan backdrop di dalam penutup header: sama persis dengan #appbg sehingga area belakang header ikut ber-backdrop */
+#hcov>i{position:absolute;inset:0;display:block;background-repeat:repeat;background-position:center;opacity:var(--bdcl,.5)}
+#hcov>i::after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--tint,#F8FAFC) 12%,transparent)}
 
 
 #sb{border:1px solid var(--gl-bd);box-shadow:var(--gl-sh),inset 0 1.5px 0 var(--gl-hi),inset 0 -1px 0 var(--gl-lo),inset 0 0 30px rgba(255,255,255,.10)}
@@ -1223,7 +1232,7 @@ body.sb-mini #sb .nsub .nv svg{display:block}body.sb-mini #sb .nsub .nv i.fi{dis
 #nusul:focus-visible{outline:2px solid var(--pr);outline-offset:3px}
 
 /* ===== Kontrol (tema, saran, notif, FAB) berada di dalam card biru; hanya card biru yang fixed ===== */
-body.has-sb.tb-in::after{display:block;--hcv:calc(10px + 30px + env(safe-area-inset-top,0px))}
+body.has-sb.tb-in{--hcv:calc(10px + 30px + env(safe-area-inset-top,0px))}
 body.tb-in .hero{top:calc(10px + env(safe-area-inset-top,0px))}
 body.has-sb.tb-in #app{padding-top:calc(10px + env(safe-area-inset-top,0px))}
 .hero-rc{justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
@@ -1474,7 +1483,7 @@ function installApp(){
   if(t)t.textContent=q[0];if(c)c.textContent=q[1];
 })();
 </script>
-<div id="tbar" hidden><button type="button" id="nmenu" onclick="openSb()" aria-label="Buka menu" title="Menu"></button><span id="tbtn" aria-hidden="true"></span><button type="button" id="nbell" onclick="ntOpen()" aria-label="Notifikasi"></button><button type="button" id="nakun" onclick="go('aboutme')" aria-label="About Me" title="About Me"></button><button type="button" id="nout" onclick="logout()" aria-label="Keluar" title="Keluar"></button></div>
+<div id="tbar" hidden><button type="button" id="nmenu" onclick="goHome()" aria-label="Beranda" title="Beranda"></button><span id="tbtn" aria-hidden="true"></span><button type="button" id="nbell" onclick="ntOpen()" aria-label="Notifikasi"></button><button type="button" id="nakun" onclick="go('aboutme')" aria-label="About Me" title="About Me"></button><button type="button" id="nout" onclick="logout()" aria-label="Keluar" title="Keluar"></button></div>
 <div id="mbn-scrim" onclick="mbnMore(false)"></div>
 <div id="mbn-sheet" role="dialog" aria-label="Menu lainnya"></div>
 <nav id="mbn" hidden aria-label="Navigasi bawah"></nav>
@@ -1970,7 +1979,7 @@ function renderSb(){
     const stp=document.querySelector('#sb .sb-top');
   if(stp){const sg=CFG.nama+'|'+CFG.sek+'|'+(CFG.logo?CFG.logo.length:0);if(stp.dataset.sg!==sg){stp.dataset.sg=sg;stp.innerHTML=`${logoSvg()}<div class="sb-tt"><div class="brand">${esc(CFG.nama)}</div>${CFG.sek?`<div class="mu">${esc(CFG.sek)}</div>`:''}</div><button type="button" id="sbtg" onclick="sbMini()" aria-label="Ciutkan sidebar" title="Ciutkan sidebar"><i class="fa-solid fa-chevron-left fi" aria-hidden="true"></i></button><button type="button" id="sbx" onclick="closeSb()" aria-label="Tutup menu"><i class="fa-solid fa-xmark fi" aria-hidden="true"></i></button>`;}}
   ntBell();
-    const nm=$('nmenu');if(nm&&!nm.firstChild)nm.innerHTML=ico('menu');
+    const nm=$('nmenu');if(nm&&!nm.firstChild)nm.innerHTML=ico('home');
     const na=$('nakun');if(na&&!na.firstChild){na.innerHTML=ico('me');heroAv();}
     const no=$('nout');if(no&&!no.firstChild)no.innerHTML=ico('out');
 }
@@ -2004,7 +2013,8 @@ function go(k){
   if(k==='naik')NKD=null;
   closeSb();render();
 }
-const openSb=()=>document.body.classList.add('sb-open');
+const openSb=()=>{if(!isMob())document.body.classList.add('sb-open');};
+function goHome(){if(S.user)go(tabAwal(S.user.r));}
 const closeSb=()=>document.body.classList.remove('sb-open');
 function sbMini(){
   const m=document.body.classList.toggle('sb-mini');
@@ -6224,6 +6234,11 @@ label.tm-cu{display:inline-flex;align-items:center;gap:8px;margin:0;padding:3px 
 .tm-bd .tm-bdp{width:72px;height:52px;border-radius:9px;background-color:var(--tint,#F8FAFC);background-size:72px 72px;background-position:center;border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:1.1rem;color:var(--mu)}
 .tm-bd .tm-bdp img{width:100%;height:100%;object-fit:cover}
 .tm-bd-c .tm-bdp{background-size:cover}
+/* Mode HP: sidebar & overlay-nya dihilangkan; menu diakses lewat grid menu di Beranda */
+@media(max-width:860px),(max-width:1024px) and (orientation:portrait){
+  #sb,#sbov{display:none!important}
+  body.has-sb{padding-left:0!important}
+}
 </style>
 <script id="kontras-ui">
 (function(){
@@ -6274,5 +6289,74 @@ try{
 window.addEventListener('storage',function(ev){if(ev.key==='er-tema-ui'||ev.key==='er-cfg')sync(cur());});
 })();
 </script>
+<style id="act-inline">
+/* ===== Tombol aksi sejajar dengan judul / list, rata kanan ===== */
+.bt:not(:has(>.ujflt)){flex-wrap:nowrap!important;align-items:center}
+.bt:not(:has(>.ujflt))>:first-child:not(.btn){flex:1 1 0;min-width:min(38%,11rem)}
+.bt:not(:has(>.ujflt))>.btn,.bt:not(:has(>.ujflt))>.acts{flex:none;margin-left:auto}
+.bt:not(:has(>.ujflt))>.row{flex:0 1 auto;min-width:0;margin-left:auto;justify-content:flex-end}
+.bt>:first-child>h2,.bt>:first-child>h3,.bt>h2,.bt>h3{overflow-wrap:anywhere}
+.mc-h.hasact{align-items:center;flex-wrap:nowrap}
+.mc-h.hasact>div:first-of-type{flex:1 1 0;min-width:0}
+.mc-h.hasact>.acts{flex:none;margin-left:auto;align-self:center;justify-content:flex-end;flex-wrap:nowrap}
+</style>
+<script id="act-inline-js">
+(function(){
+'use strict';
+/* 1) Pindahkan tombol aksi dari baris bawah kartu ke baris judul */
+function mv(c){
+  if(c.dataset.am)return;c.dataset.am='1';
+  var h=null,f=null,i,k;
+  for(i=0;i<c.children.length;i++){k=c.children[i];
+    if(!h&&k.classList.contains('mc-h'))h=k;else if(!f&&k.classList.contains('mc-f'))f=k;}
+  if(!h||!f)return;
+  var a=null;for(i=0;i<f.children.length;i++){if(f.children[i].classList.contains('acts')){a=f.children[i];break;}}
+  if(!a)return;
+  h.appendChild(a);h.classList.add('hasact');
+  if(!f.textContent.trim()&&!f.querySelector('button,input,select,textarea'))f.remove();
+}
+/* 2) Judul terlalu panjang: kecilkan huruf (sampai batas), lalu baru boleh turun baris */
+function tw(el){var r=document.createRange();r.selectNodeContents(el);return r.getBoundingClientRect().width;}
+function fit(el){
+  el.style.fontSize='';el.style.whiteSpace='';
+  var box=el.tagName==='B'?el.parentElement:el;
+  var av=box?box.clientWidth:0;if(!av)return;
+  var base=parseFloat(getComputedStyle(el).fontSize)||14,min=Math.max(11,base*.72),sz=base;
+  el.style.whiteSpace='nowrap';
+  if(tw(el)<=av+.5){el.style.whiteSpace='';return;}
+  while(tw(el)>av+.5&&sz>min){sz-=.5;el.style.fontSize=sz+'px';}
+  if(tw(el)>av+.5)el.style.whiteSpace='';
+}
+function fitAll(){
+  var q='.bt>h2,.bt>h3,.bt>:first-child>h2,.bt>:first-child>h3,.mc-h.hasact>div:first-of-type>b:first-child';
+  try{document.querySelectorAll(q).forEach(function(e){if(e.offsetParent!==null)fit(e);});}catch(x){}
+}
+var raf=0;
+function sched(){if(raf)return;raf=requestAnimationFrame(function(){raf=0;fitAll();});}
+function run(){
+  try{document.querySelectorAll('.mcard:not([data-am])').forEach(mv);}catch(x){}
+  sched();
+}
+try{new MutationObserver(run).observe(document.body,{childList:true,subtree:true});}catch(x){}
+window.addEventListener('resize',sched);
+window.addEventListener('orientationchange',sched);
+try{if(document.fonts&&document.fonts.ready)document.fonts.ready.then(sched);}catch(x){}
+run();
+})();
+</script>
+<style id="popup-blur">
+/* Popup terbuka: halaman di belakangnya diburamkan & digelapkan agar teks popup terbaca jelas */
+.ov,.glp-q.show{
+  background:color-mix(in srgb,var(--tx,#0f172a) 34%,transparent);
+  -webkit-backdrop-filter:blur(22px) saturate(115%);backdrop-filter:blur(22px) saturate(115%)}
+/* kartu popup hampir solid, tetap berkesan kaca tipis */
+.ov .mc{background:color-mix(in srgb,var(--card,#fff) 94%,transparent)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .ov,.glp-q.show{background:color-mix(in srgb,var(--tx,#0f172a) 62%,transparent)}
+  .ov .mc{background:var(--card,#fff)}}
+/* Mode hemat daya mematikan blur: gelapkan latar lebih pekat sebagai gantinya */
+body.pfmt .ov,body.pfmt .glp-q.show{background:color-mix(in srgb,var(--tx,#0f172a) 62%,transparent)}
+body.pfmt .ov .mc{background:var(--card,#fff)}
+</style>
 </body>
 </html>
