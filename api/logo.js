@@ -1,35 +1,41 @@
-// Menyajikan logo aplikasi (disimpan sebagai data URL di Sheet) sebagai gambar og:image.
-// WhatsApp menolak/menyembunyikan gambar yang terlalu kecil, jadi logo ditaruh di kanvas persegi 300x300 (tampil sebagai thumbnail kecil di samping judul).
+// Ikon PWA dari logo aplikasi (data URL di Sheet): selalu dipotong BULAT.
+// ?s=192|512|180  &  ?p=any (transparan) | maskable (latar putih, zona aman) | apple (latar putih)
+// Bila belum ada logo, diarahkan ke ikon bawaan (logo MMQ) di root.
 const { getCfg } = require('./_cfg');
 let sharp = null;
 try { sharp = require('sharp'); } catch (e) { sharp = null; }
 
-async function toCard(buf) {
-  if (!sharp) return { body: buf, type: null };
-  const logo = await sharp(buf).resize(250, 250, { fit: 'inside' }).png().toBuffer();
-  const base = sharp({ create: { width: 300, height: 300, channels: 3, background: '#ffffff' } })
-    .composite([{ input: logo, gravity: 'centre' }]);
-  let out = await base.clone().png({ compressionLevel: 9 }).toBuffer();
-  if (out.length > 280 * 1024) return { body: await base.jpeg({ quality: 85 }).toBuffer(), type: 'image/jpeg' };
-  return { body: out, type: 'image/png' };
-}
-
 module.exports = async (req, res) => {
+  const q = new URL(req.url || '/', 'http://x').searchParams;
+  const s = [180, 192, 512].includes(+q.get('s')) ? +q.get('s') : 512;
+  const p = ['any', 'maskable', 'apple'].includes(q.get('p')) ? q.get('p') : 'any';
+  const fb = p === 'maskable' ? '/icon-maskable-512.png' : p === 'apple' ? '/apple-touch-icon.png' : (s === 192 ? '/icon-192.png' : '/icon-512.png');
+
   const c = await getCfg();
-  const m = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(c.cfg.logo || '');
-  if (!m) {
+  const m = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec((c.cfg && c.cfg.logo) || '');
+  const back = () => {
     res.statusCode = 302;
-    res.setHeader('Location', '/icon-512.png');
+    res.setHeader('Location', fb);
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60');
-    return res.end();
-  }
-  let out;
-  try { out = await toCard(Buffer.from(m[2], 'base64')); }
-  catch (e) { out = { body: Buffer.from(m[2], 'base64'), type: null }; }
-  res.statusCode = 200;
-  res.setHeader('Content-Type', out.type || (m[1] === 'png' ? 'image/png' : 'image/jpeg'));
-  res.setHeader('Content-Length', out.body.length);
-  // URL membawa ?v=<hash logo>, jadi aman di-cache lama; berubah otomatis saat logo diganti
-  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800');
-  res.end(out.body);
+    res.end();
+  };
+  if (!m || !sharp) return back();
+
+  try {
+    const buf = Buffer.from(m[2], 'base64');
+    const inner = p === 'any' ? s : Math.round(s * (p === 'maskable' ? 0.70 : 0.88));
+    const mask = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${inner}" height="${inner}"><circle cx="${inner / 2}" cy="${inner / 2}" r="${inner / 2}"/></svg>`);
+    const round = await sharp(buf).resize(inner, inner, { fit: 'cover' }).ensureAlpha()
+      .composite([{ input: mask, blend: 'dest-in' }]).png().toBuffer();
+    const out = p === 'any'
+      ? round
+      : await sharp({ create: { width: s, height: s, channels: 3, background: '#ffffff' } })
+          .composite([{ input: round, gravity: 'centre' }]).png({ compressionLevel: 9 }).toBuffer();
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Content-Length', out.length);
+    // URL membawa ?v=<hash logo>, jadi aman di-cache lama; berubah otomatis saat logo diganti
+    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800');
+    res.end(out);
+  } catch (e) { back(); }
 };
