@@ -272,7 +272,10 @@ function pick(k,val){
   save(s);
   LAST=LAST||{};LAST[k]=s[k];
   apply();sync();
-  push(picks());
+  var pl=picks();
+  /* saat backdrop diganti, kirim juga gambar sendiri agar saveTema di server tidak menimpanya jadi kosong */
+  if(k==='bd'){try{if(typeof CFG!=='undefined'&&CFG&&CFG.bdimg)pl.bdimg=CFG.bdimg;}catch(x){}}
+  push(pl);
 }
 function reset(){
   save(null);LAST=null;apply();sync();
@@ -310,18 +313,31 @@ function bdPilih(inp){
   stSet('Memproses gambar\u2026');
   bdShrink(f).then(function(d){
     if(typeof CFG==='undefined'||!CFG)throw new Error('Pengaturan belum dimuat');
+    var prevImg=CFG.bdimg||'';
     CFG.bdimg=d;
     try{localStorage.setItem('er-cfg',JSON.stringify(CFG));}catch(x){}
     bdApply(get().bd);
     stSet('Menyimpan gambar ke server\u2026');
     return rpc('saveTema',{tema:{bdimg:d}}).then(function(){
+      /* jangan percaya balasan ok saja: baca ulang konfigurasi dari server dan pastikan gambarnya benar-benar ada */
+      stSet('Memeriksa data di server\u2026');
+      return gsCall('state',TOKEN,{vp:S.vp,ar:S.ar}).then(function(r){
+        var sc=r&&r.ok&&r.data&&r.data.CFG;
+        if(sc&&(sc.bdimg||'')!==d){
+          CFG.bdimg=prevImg;
+          try{localStorage.setItem('er-cfg',JSON.stringify(CFG));}catch(x){}
+          bdApply(get().bd);sync();
+          throw new Error('Gambar belum tersimpan di server (saat dibaca ulang, server tidak mengembalikan gambar). Periksa saveTema / pembacaan CFG.bdimg di Code.gs.');
+        }
+      });
+    }).then(function(){
       stSet('Gambar backdrop tersimpan','ok');
       sync();
       try{if(typeof render==='function')render(true);}catch(x){}
       try{toast('Gambar backdrop tersimpan. Pilih "Gambar sendiri" untuk memakainya.','ok');}catch(x){}
     });
   }).catch(function(err){
-    stSet('Gagal memproses gambar','er');
+    stSet('Gagal menyimpan gambar','er');
     try{toast((err&&err.message)||'Gagal memproses gambar backdrop','er');}catch(x){}
   });
 }
