@@ -24,10 +24,10 @@ function apiUrl() {
 async function getCfg() {
   const now = Date.now();
   if (cache.cfg && now - cache.t < cache.ttl) return cache;
-  const url = apiUrl();
   const ctl = new AbortController();
   const tm = setTimeout(() => ctl.abort(), 6000);
   try {
+    const url = apiUrl();
     if (!/^https:\/\/script\.google\.com\//.test(url)) throw new Error('API_URL belum diisi');
     const res = await fetch(url, {
       method: 'POST', redirect: 'follow', signal: ctl.signal,
