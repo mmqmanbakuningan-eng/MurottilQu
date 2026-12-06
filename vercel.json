@@ -5,6 +5,12 @@
     },
     "api/logo.js": {
       "includeFiles": "app.html"
+    },
+    "api/manifest.js": {
+      "includeFiles": "app.html"
+    },
+    "api/icon.js": {
+      "includeFiles": "app.html"
     }
   },
   "rewrites": [
