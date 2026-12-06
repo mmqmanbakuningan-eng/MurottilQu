@@ -4,8 +4,9 @@ const crypto = require('crypto');
 const { getCfg } = require('./_cfg');
 
 module.exports = async (req, res) => {
-  const c = await getCfg();
-  const cfg = c.cfg || {};
+  let c;
+  try { c = await getCfg(); } catch (e) { c = null; }
+  const cfg = (c && c.cfg) || { nama: 'MyMMQ', tag: '', sek: '', logo: '', wr: '' };
   const nama = String(cfg.nama || '').trim() || 'MyMMQ';
   const desc = String(cfg.tag || cfg.sek || 'Sistem Administrasi Madrasah Murottil Quran').slice(0, 200);
   const hasLogo = /^data:image\/(png|jpeg|webp);base64,/.test(cfg.logo || '');
