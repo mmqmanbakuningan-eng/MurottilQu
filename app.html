@@ -1579,6 +1579,10 @@ const KOP_DEF={yayasan:"PONDOK PESANTREN MANBAUL HUDA SIDARAJA",madrasah:'NAMA M
 let KOPS=[],KOPUSE=null;
 const kopDef=()=>KOPS.find(k=>k.def)||KOPS[0]||null;
 const kopCur=()=>Object.assign({},KOP_DEF,KOPUSE||kopDef()||{});
+/* Kop = satu gambar utuh (disimpan di logoL, rasio tinggi/lebar di rL, penanda align:'img'). Kop teks lama tetap tampil sampai diganti. */
+const kopIsImg=K=>!!(K&&K.align==='img'&&K.logoL);
+const KOP_MAX=140000;
+const kopFit=(r,fw,mh)=>{r=r>0?r:.15;let w=fw,h=w*r;if(h>mh){h=mh;w=h/r;}return{w:w,h:h};};
 
 const ICO={
   up:'fa-chevron-up',
@@ -2221,6 +2225,11 @@ function pickKop(cb,lbl){
 }
 function kopPdf(doc,W,ML,MR){
   const K=kopCur(),top=15,sc=W>250?1.1:1;
+  if(kopIsImg(K)){
+    const fw=W-ML-MR,f=kopFit(K.rL,fw,48*sc);
+    try{doc.addImage(K.logoL,/^data:image\/png/.test(K.logoL)?'PNG':'JPEG',ML+(fw-f.w)/2,top,f.w,f.h);}catch(e){}
+    return top+f.h+1.2;
+  }
   const dim=(logo,r)=>{if(!logo)return{w:0,h:0};r=r||1;let h=20*sc,w=h/r;if(w>32*sc){w=32*sc;h=w*r;}return{w:w,h:h};};
   const A=dim(K.logoL,K.rL),B=dim(K.logoR,K.rR);
   const gl=A.w?A.w+4:0,gr=B.w?B.w+4:0,al=K.align||'center',sym=Math.max(gl,gr);
@@ -5143,6 +5152,7 @@ function bioPdf(kind,id){
 let KED='',KD=null,KPV='p';
 function kopHtml(K,c){
   K=Object.assign({},KOP_DEF,K||{});
+  if(kopIsImg(K))return`<img src="${esc(K.logoL)}" alt="Kop" style="display:block;width:100%;height:auto;max-width:100%">`;
   const ta=K.align==='right'?'right':K.align==='left'?'left':'center',lh=c?36:64,fs=c?[.8,.74,.62]:[1.15,1.05,.8];
   const im=src=>src?`<img src="${esc(src)}" alt="" style="height:${lh}px;width:auto;max-width:${c?60:100}px;object-fit:contain;flex:none">`:'';
   return`<div style="display:flex;align-items:center;gap:${c?8:12}px;font-family:'Times New Roman',Times,serif;color:#000">${im(K.logoL)}`+
@@ -5152,8 +5162,8 @@ function kopHtml(K,c){
 function aKop(){return kopListView();}
 function kopListView(){
   const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Pengaturan kop</h2></div>${ibAdd("kopNew()",'Tambah kop')}</div>`;
-  if(!KOPS.length)return head+`<div class="note">Belum ada kop tersimpan, jadi PDF memakai kop bawaan. Klik tombol <b>+</b> untuk membuat kop pertama.</div>`;
-  return head+`<div class="mcl">`+KOPS.map(k=>`<div class="mcard"><div class="mc-h"><div><b>${esc(k.nm||k.id)}</b> ${k.def?'<span class="tag">Utama</span>':''}<div class="mc-sub">${k.logoL?'Logo kiri':''}${k.logoL&&k.logoR?' · ':''}${k.logoR?'Logo kanan':''}${!k.logoL&&!k.logoR?'Tanpa logo':''}</div></div></div>`+
+  if(!KOPS.length)return head+`<div class="note">Belum ada kop tersimpan, jadi PDF memakai kop bawaan. Klik tombol <b>+</b> lalu unggah gambar kop Anda.</div>`;
+  return head+`<div class="mcl">`+KOPS.map(k=>`<div class="mcard"><div class="mc-h"><div><b>${esc(k.nm||k.id)}</b> ${k.def?'<span class="tag">Utama</span>':''}<div class="mc-sub">${kopIsImg(k)?'Gambar kop':'Kop teks lama · ubah lalu unggah gambar kop untuk menggantinya'}</div></div></div>`+
     `<div style="background:#fff;border:1px solid var(--bd);border-radius:8px;padding:10px;margin-top:10px">${kopHtml(k,true)}</div>`+
     `<div class="mc-f"><span>${k.def?'':`<button class="btn ghost sm" onclick="kopUtamaSet('${esc(k.id)}')">Jadikan utama</button>`}</span><span class="acts">${ib('',`kopEdit('${esc(k.id)}')`,'edit','Ubah kop')}${KOPS.length>1?ib('del',`kopDelAsk('${esc(k.id)}')`,'trash','Hapus kop'):''}</span></div></div>`).join('')+`</div>`;
 }
@@ -5164,47 +5174,54 @@ function kopModal(){
   modal(KED==='new'?'Tambah kop':'Ubah kop',kopEditor(),[{t:'Batal',c:'ghost',f:kopCancel},{t:'Simpan kop',c:'pri',f:saveKop}],false,true);
 }
 function kopEditor(){
-  const al=[['left','Rata kiri'],['center','Tengah'],['right','Rata kanan']];
   setTimeout(kopPrev,0);
-  const logoBox=(side,lbl)=>`<div class="mcard" style="margin-top:10px"><b>${lbl}</b><div class="row" style="margin-top:8px;align-items:center"><span id="k-th${side}"></span><button class="btn ghost sm" onclick="$('k-f${side}').click()">Unggah logo</button><button class="btn ghost sm" id="k-del${side}" onclick="kopLogoDel('${side}')">Hapus logo</button><input id="k-f${side}" type="file" accept="image/png,image/jpeg" hidden onchange="kopLogo(this,'${side}')"></div></div>`;
   return``+
   `<div class="card"><h3>Identitas kop</h3><label for="k-n">Nama kop (untuk pilihan saat unduh)</label><input id="k-n" class="in" value="${esc(KD.nm)}" placeholder="Contoh: Kop MI, Kop Muallimin" oninput="kopSet('nm',this.value)">`+
   `<label class="jd-ck" style="margin-top:10px"><input type="checkbox" ${KD.def?'checked':''} onchange="kopSet('def',this.checked)"> Jadikan kop utama (terpilih otomatis saat unduh)</label></div>`+
-  `<div class="card"><h3>Teks kop</h3>`+
-  `<label for="k-y">Baris 1: Nama yayasan</label><input id="k-y" class="in" value="${esc(KD.yayasan)}" oninput="kopSet('yayasan',this.value)">`+
-  `<label for="k-m">Baris 2: Nama madrasah</label><input id="k-m" class="in" value="${esc(KD.madrasah)}" oninput="kopSet('madrasah',this.value)">`+
-  `<label for="k-a">Baris 3: Alamat</label><textarea id="k-a" class="in" rows="2" oninput="kopSet('alamat',this.value)">${esc(KD.alamat)}</textarea>`+
-  `<label for="k-p">Posisi teks</label><select id="k-p" class="in" onchange="kopSet('align',this.value)">${al.map(a=>`<option value="${a[0]}" ${KD.align===a[0]?'selected':''}>${a[1]}</option>`).join('')}</select></div>`+
-  `<div class="card"><h3>Logo</h3>${logoBox('L','Logo kiri')}${logoBox('R','Logo kanan')}</div>`+
-  `<div class="card"><div class="bt" style="flex-wrap:wrap"><h3>Pratinjau</h3><div class="row"><button id="k-pv-p" class="btn sm" onclick="kopPv('p')">Potret</button><button id="k-pv-l" class="btn sm" onclick="kopPv('l')">Lanskap</button></div></div><div id="kp" style="background:#fff;color:#000;border:1px solid var(--bd);border-radius:8px;padding:16px;margin-top:10px"></div></div>`;
+  `<div class="card"><h3>Gambar kop</h3><p class="mu" style="margin:4px 0 10px">Unggah satu gambar kop utuh (logo, nama, alamat, dan garis pembatas sudah termasuk di gambar). Di dokumen, gambar dipasang selebar area cetak dan tingginya mengikuti proporsi gambar.</p>`+
+  `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ghost sm" id="k-fb" onclick="$('k-fi').click()">Unggah gambar kop</button><button class="btn ghost sm" id="k-deli" onclick="kopImgDel()">Hapus gambar</button><input id="k-fi" type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="kopImg(this)"></div>`+
+  `<p class="mu" style="margin:8px 0 0">Saran: gambar lebar dengan latar putih, perbandingan sekitar 6:1 (contoh 2100 × 350 px), format PNG atau JPG.</p></div>`+
+  `<div class="card"><div class="bt" style="flex-wrap:wrap"><h3>Pratinjau</h3><div class="row"><button id="k-pv-p" class="btn sm" onclick="kopPv('p')">Potret</button><button id="k-pv-l" class="btn sm" onclick="kopPv('l')">Lanskap</button></div></div><div id="kp" style="background:#fff;color:#000;border:1px solid var(--bd);border-radius:8px;padding:16px;margin-top:10px"></div><p class="mu" id="k-info" style="margin:8px 0 0"></p></div>`;
 }
 function kopSet(k,v){KD[k]=v;if(k!=='def')kopPrev();}
 function kopPv(v){KPV=v;kopPrev();}
 function kopPrev(){
   const el=$('kp');if(!el||!KD)return;
+  const has=kopIsImg(KD);
   el.style.maxWidth=KPV==='p'?'540px':'100%';
-  el.innerHTML=kopHtml(KD,false);
+  el.innerHTML=has?kopHtml(KD,false):'<span class="mu">Belum ada gambar kop</span>';
   ['p','l'].forEach(x=>{const b=$('k-pv-'+x);if(b)b.className='btn sm '+(KPV===x?'pri':'ghost');});
-  ['L','R'].forEach(sd=>{
-    const th=$('k-th'+sd),d=$('k-del'+sd);
-    if(th)th.innerHTML=KD['logo'+sd]?`<img src="${esc(KD['logo'+sd])}" alt="" style="height:44px;width:auto;max-width:90px;object-fit:contain;border:1px solid var(--bd);border-radius:6px;background:#fff">`:'<span class="mu">Belum ada logo</span>';
-    if(d)d.hidden=!KD['logo'+sd];
-  });
+  const b=$('k-fb'),d=$('k-deli'),inf=$('k-info');
+  if(b)b.textContent=has?'Ganti gambar kop':'Unggah gambar kop';
+  if(d)d.hidden=!has;
+  if(inf){
+    if(!has){inf.textContent='';}
+    else{
+      const fw=KPV==='p'?190:277,mh=KPV==='p'?48:52.8,r=KD.rL>0?KD.rL:.15,nat=fw*r,f=kopFit(r,fw,mh);
+      inf.textContent='Ukuran di dokumen '+(KPV==='p'?'potret':'lanskap')+': sekitar '+Math.round(f.w)+' × '+Math.round(f.h)+' mm.'+(nat>mh+.5?' Gambar terlalu tinggi, jadi diperkecil agar isi dokumen tidak terdorong ke bawah.':'');
+    }
+  }
 }
-function kopLogo(inp,sd){
+function kopImg(inp){
   const f=inp.files[0];inp.value='';if(!f)return;
-  if(!/^image\/(png|jpeg)$/.test(f.type))return toast('Logo harus berformat PNG atau JPG','er');
-  if(f.size>3e6)return toast('Ukuran file maksimal 3 MB','er');
+  if(!/^image\/(png|jpeg|webp)$/.test(f.type))return toast('Gambar kop harus berformat PNG, JPG, atau WebP','er');
+  if(f.size>6e6)return toast('Ukuran file maksimal 6 MB','er');
   const fr=new FileReader();
   fr.onload=()=>{
     const im=new Image();
     im.onload=()=>{
-      const m=300,sc=Math.min(1,m/Math.max(im.width,im.height)),w=Math.round(im.width*sc),h=Math.round(im.height*sc);
-      const c=document.createElement('canvas');c.width=w;c.height=h;
-      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);
-      const data=c.toDataURL('image/jpeg',.85);
-      if(data.length>140000)return toast('Logo terlalu besar setelah diproses, gunakan gambar yang lebih sederhana','er');
-      KD['logo'+sd]=data;KD['r'+sd]=h/w;
+      if(!im.width||!im.height)return toast('Gambar tidak dapat dibaca','er');
+      /* perkecil bertahap (lebar & kualitas) sampai muat batas penyimpanan; latar transparan dijadikan putih */
+      let data='',ok=false;
+      for(const mw of [1500,1200,1000,800]){
+        const sc=Math.min(1,mw/im.width),w=Math.round(im.width*sc),h=Math.max(1,Math.round(im.height*sc));
+        const c=document.createElement('canvas');c.width=w;c.height=h;
+        const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);
+        for(const q of [.9,.8,.7]){data=c.toDataURL('image/jpeg',q);if(data.length<=KOP_MAX){ok=true;break;}}
+        if(ok)break;
+      }
+      if(!ok)return toast('Gambar terlalu besar/detail setelah diproses. Gunakan gambar yang lebih sederhana','er');
+      KD.logoL=data;KD.rL=im.height/im.width;KD.logoR='';KD.rR=1;KD.align='img';
       kopPrev();
     };
     im.onerror=()=>toast('Gambar tidak dapat dibaca','er');
@@ -5212,10 +5229,11 @@ function kopLogo(inp,sd){
   };
   fr.readAsDataURL(f);
 }
-function kopLogoDel(sd){KD['logo'+sd]='';KD['r'+sd]=1;kopPrev();}
+function kopImgDel(){KD.logoL='';KD.rL=1;KD.align='center';kopPrev();}
 function saveKop(){
   if(!String(KD.nm||'').trim())return toast('Nama kop wajib diisi','er');
-  if(!String(KD.yayasan||'').trim()&&!String(KD.madrasah||'').trim())return toast('Isi minimal nama yayasan atau madrasah','er');
+  if(!kopIsImg(KD))return toast('Unggah gambar kop terlebih dahulu','er');
+  if(!String(KD.yayasan||'').trim()&&!String(KD.madrasah||'').trim())KD.yayasan=String(KD.nm).trim();
   rpc('saveKop',{kop:KD}).then(()=>{toast('Kop tersimpan','ok');KED='';KD=null;closeM();render(true);}).catch(e=>toast(e.message,'er'));
 }
 function kopUtamaSet(id){run('setKopUtama',{id},'Kop utama diubah');}
