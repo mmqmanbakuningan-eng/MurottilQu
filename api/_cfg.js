@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEF = { nama: 'MurottilQu', tag: 'Sistem Administrasi Madrasah Murottil Quran', sek: 'Pondok Pesantren Manbaul Huda Sidaraja', logo: '' };
+const DEF = { nama: 'MyMMQ', tag: 'Sistem Administrasi Madrasah Murottil Quran', sek: 'Pondok Pesantren Manbaul Huda Sidaraja', logo: '', wr: '' };
 const TTL_OK = 5 * 60 * 1000;    // data berhasil: dipakai ulang 5 menit per instance
 const TTL_FAIL = 30 * 1000;      // gagal: coba lagi setelah 30 detik
 let cache = { t: 0, ttl: 0, cfg: null };
@@ -39,7 +39,8 @@ async function getCfg() {
     const d = j.data;
     cache = { t: now, ttl: TTL_OK, ok: true, cfg: {
       nama: String(d.nama || DEF.nama), tag: d.tag !== undefined ? String(d.tag) : DEF.tag,
-      sek: String(d.sek || ''), logo: String(d.logo || '') } };
+      sek: String(d.sek || ''), logo: String(d.logo || ''),
+      wr: String(d.wr || '') } };   // wr = warna utama (dipakai theme_color manifest bila dikirim Apps Script)
   } catch (e) {
     // gagal: pakai data lama bila ada, kalau tidak pakai bawaan
     cache = { t: now, ttl: TTL_FAIL, ok: false, err: String((e && e.message) || e), cfg: (cache.cfg && cache.ok) ? cache.cfg : DEF };
