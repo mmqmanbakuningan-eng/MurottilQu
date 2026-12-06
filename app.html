@@ -13,7 +13,7 @@
 <title>MurottilQu : Sistem Administrasi Madrasah Murottil Quran</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <meta name="color-scheme" content="light dark">
-<script>(function(){var m='light';try{m=localStorage.getItem('er-mode')||'light';localStorage.removeItem('er-theme');}catch(e){}var d=m==='dark'||(m==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');})();</script>
+<script>(function(){var m='dark';try{m=localStorage.getItem('er-mode')||'dark';localStorage.removeItem('er-theme');}catch(e){}var d=m==='dark'||(m==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');})();</script>
 <style>html[data-theme=dark]{background:#0b1218;color-scheme:dark}</style>
 <script id="theme-user-js">
 /* ===== Tampilan & Warna: tema tersimpan di SERVER (sheet Pengaturan) =====
@@ -98,7 +98,7 @@ function get(){
 /* ---------- variabel tema ---------- */
 /* ---------- mode terang / gelap / ikuti sistem (per perangkat, tersimpan di localStorage 'er-mode') ---------- */
 var MKEY='er-mode';
-function getMode(){var m='light';try{m=localStorage.getItem(MKEY)||'light';}catch(x){}return(m==='dark'||m==='auto')?m:'light';}
+function getMode(){var m='dark';try{m=localStorage.getItem(MKEY)||'dark';}catch(x){}return(m==='light'||m==='auto')?m:'dark';}
 function isDark(){var m=getMode();if(m==='dark')return true;if(m==='auto'){try{return !!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);}catch(x){}}return false;}
 function darkAcc(a){return lum(a)<.2?mix(a,'#ffffff',.3):a;}   /* warna utama yang terlalu gelap dicerahkan agar terbaca di latar gelap */
 function themeAttr(){try{document.documentElement.setAttribute('data-theme',isDark()?'dark':'light');}catch(x){}}
@@ -182,7 +182,7 @@ function bdImgCfg(){
   return '';
 }
 function bdSvg(mode){
-  var A=get().accent,c=rgba(A,.14),c2=rgba(A,.22),f=rgba(A,.10);
+  var A=get().accent,DK=isDark(),LA=DK?shade(A,1.7):A,c=rgba(LA,DK?.42:.14),c2=rgba(LA,DK?.55:.22),f=rgba(LA,DK?.3:.10);
   var W='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360">';
   var g=function(inner){return '<g fill="none" stroke="'+c+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'+inner+'</g>';};
   var gf=function(inner){return '<g fill="'+f+'" stroke="none">'+inner+'</g>';};
@@ -318,7 +318,7 @@ function dmSync(){
 }
 function setMode(m){
   if(m!=='light'&&m!=='dark'&&m!=='auto')return;
-  try{if(m==='light')localStorage.removeItem(MKEY);else localStorage.setItem(MKEY,m);}catch(x){}
+  try{localStorage.setItem(MKEY,m);}catch(x){}
   apply();sync();dmSync();
   try{if(typeof render==='function'&&typeof S!=='undefined'&&S&&S.user)render(true);}catch(x){}
 }
@@ -2580,7 +2580,7 @@ function absMapelCards(){
   if(AMK&&AMK.key!==amkKey())AMK=null;
   if(AMK===null&&!AMKB&&!AMKE)amkLoad();
   const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Absensi santri</h2></div></div>`;
-  const day=`<div class="card" style="padding:14px 20px"><div class="bt" style="flex-wrap:wrap"><div class="dnav"><button class="btn ghost ib" onclick="absShiftD(-1)" aria-label="Hari sebelumnya">‹</button><input type="date" class="in" value="${S.amd}" max="${t0}" aria-label="Tanggal absensi" onchange="absSetTglD(this.value)"><button class="btn ghost ib" onclick="absShiftD(1)" aria-label="Hari berikutnya">›</button></div><span class="mu"><b>${esc(tglL(S.amd))}</b></span></div></div>`;
+  const day=`<div class="card" style="padding:14px 20px"><div class="abm-top"><div class="abm-day"><button class="btn ghost ib" onclick="absShiftD(-1)" aria-label="Hari sebelumnya">‹</button><input type="date" class="in" value="${S.amd}" max="${t0}" aria-label="Tanggal absensi" onchange="absSetTglD(this.value)"><button class="btn ghost ib" onclick="absShiftD(1)" aria-label="Hari berikutnya">›</button></div><span class="mu"><b>${esc(tglL(S.amd))}</b></span></div></div>`;
   if(AMK===null)return head+day+`<div class="card mu">${lbar('Memuat jadwal…')}</div>`;
   const kartuBtn=c=>`<div class="mcard tap" role="button" tabindex="0" onclick="absGo(${AMPC.indexOf(c)})"><div class="mc-h"><div><b>${esc(c.m)}</b><div class="mc-sub">Kelas ${esc(c.k)}</div></div><div class="mc-more">Buka</div></div></div>`;
   if(AMK.mode==='jadwal'){
@@ -2630,14 +2630,14 @@ function absIsiBody(ro){
   if(!S.amd)S.amd=t0;
   if(AML&&(AML.key!==amlKey()))AML=null;
   if(AML===null&&!AMLB)amlLoad();
-  const day=`<div class="dnav"><button class="btn ghost ib" onclick="absShift(-1)" aria-label="Hari sebelumnya">‹</button><input type="date" class="in" value="${S.amd}" max="${t0}" aria-label="Tanggal absensi" onchange="absSetTgl(this.value)"><button class="btn ghost ib" onclick="absShift(1)" aria-label="Hari berikutnya">›</button></div>`;
+  const day=`<div class="abm-day"><button class="btn ghost ib" onclick="absShift(-1)" aria-label="Hari sebelumnya">‹</button><input type="date" class="in" value="${S.amd}" max="${t0}" aria-label="Tanggal absensi" onchange="absSetTgl(this.value)"><button class="btn ghost ib" onclick="absShift(1)" aria-label="Hari berikutnya">›</button></div>`;
   if(S.amd>t0)return`<div class="card">${day}<div class="note">Tanggal ini belum tiba, absensi belum bisa diisi.</div></div>`;
   if(AML===null)return`<div class="card">${day}<div class="mt">${lbar('Memuat daftar santri…')}</div></div>`;
   if(!AML.sw.length)return`<div class="card">${day}<div class="note">Tidak ada santri terdaftar di kelas ${esc(S.ak)}. Tambahkan di menu Data master → Daftar santri.</div></div>`;
   const filled=AML.sw.filter(s=>hasOwn(AML.st,s.id)).length;
   const info=`<div class="mu"><b>${esc(tglL(S.amd))}</b><br>${filled} dari ${AML.sw.length} santri sudah diisi${AML.oleh?' · terakhir diisi: '+esc(AML.oleh):''}</div>`;
   const tbl=`<div class="mcl" style="margin-top:12px">${AML.sw.map(s=>`<div class="mcard"><div class="mc-h"><div><b>${esc(s.n)}</b></div>${absSel('abm-s',s.id,AML.st[s.id]||'',ro,'Status '+s.n)}</div></div>`).join('')||'<div class="mcard"><span class="mu">Belum ada santri.</span></div>'}</div>`;
-  return`<div class="card"><div class="bt" style="flex-wrap:wrap">${day}${info}</div>${tbl}`+
+  return`<div class="card"><div class="abm-top">${day}${info}</div>${tbl}`+
     (!ro?`<div class="row" style="margin-top:16px"><button class="btn ghost" onclick="absFill()">Isi kosong dengan Hadir</button><button class="btn pri" onclick="absSave()">Simpan absensi</button></div>`:'')+
     `</div>`;
 }
@@ -4288,7 +4288,7 @@ function halAtm(){
     `<div class="atm-top"><div class="atm-brand"><b>${esc(CFG.nama||'')}</b><span>Saldo akhir bulan berjalan</span></div><i class="fa-solid fa-wifi atm-nfc" aria-hidden="true"></i></div>`+
     `<div class="atm-chip" aria-hidden="true"></div>`+
     `<div class="atm-mid"><div class="atm-lbl">Saldo Kas</div><div class="atm-value-row"><div class="atm-value" id="hsn">${halTxt()}</div><button type="button" id="hsb" class="atm-eye" onclick="halTog(event)" aria-label="${t}" title="${t}">${ico(HSALV?'eyeoff':'eye')}</button></div></div>`+
-    `<div class="atm-foot"><div class="atm-holder">${esc(CFG.sek||CFG.nama||'')}</div><span class="atm-go">Cashflow ${ico('chevr')}</span></div></div>`;
+    `<div class="atm-foot"><div class="atm-holder">${esc(CFG.sek||CFG.nama||'')}</div></div></div>`;
 }
 /* Kartu ATM + diagram donat (pengeluaran) + diagram garis (pemasukan).
    Desktop: tiga kolom sebaris. HP/tablet: satu baris yang bisa digeser (swipe) dari kartu ATM. */
@@ -6564,6 +6564,52 @@ body.hero-bl::after{content:"";position:fixed;left:0;right:0;top:0;height:var(--
   #tm-card .tm-pvc{max-width:100%}
   #tm-card .tm-up .btn,#wr-card .tm-wb .btn{flex:1 1 auto;justify-content:center;text-align:center}
 }
+</style>
+<style id="final-fixes">
+/* ===== Isi absensi: baris tanggal rapi di HP ===== */
+.abm-top{display:flex;flex-direction:column;gap:10px}
+.abm-day{display:flex;align-items:center;gap:8px;width:100%;max-width:420px}
+.abm-day .in{flex:1 1 auto;min-width:0;width:auto;text-align:center}
+.abm-day .btn.ghost.ib{flex:none;width:44px;height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:1.3rem;line-height:1;
+  background:var(--card,#fff);border:1.5px solid var(--bd,#cbd5e1);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--tx)}
+.abm-top .mu{line-height:1.45}
+
+/* ===== Header: kaca seragam dengan card lain ===== */
+.hero{background:var(--gc-sheen),var(--gc-bg)!important;-webkit-backdrop-filter:var(--gc-blur);backdrop-filter:var(--gc-blur);
+  border:1.5px solid var(--gc-bd)!important;box-shadow:var(--gc-sh),var(--gc-hi)!important}
+.hero::before,.hero::after{display:none!important}
+:root[data-theme="dark"] .hero .hero-rc #tbtn,:root[data-theme="dark"] .hero .hero-rc #nusul,:root[data-theme="dark"] .hero .hero-rc #nbell,
+:root[data-theme="dark"] .hero .hero-rc #ninbox,:root[data-theme="dark"] .hero .hero-rc #nout,:root[data-theme="dark"] .hero .hero-rc #nmenu,
+:root[data-theme="dark"] .hero .hero-wl #rchip{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);box-shadow:none;color:var(--tx)}
+:root[data-theme="dark"] .hero .hero-rc #nakun{background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.35);box-shadow:none;color:var(--tx)}
+:root[data-theme="dark"] .hero .hero-rc #nusul.on,:root[data-theme="dark"] .hero .hero-rc #ninbox.on{background:rgba(255,255,255,.2);color:var(--tx)}
+
+/* ===== Kartu ATM: selalu biru khas ATM BCA (terang maupun gelap) ===== */
+.atm-card,:root[data-theme="dark"] .atm-card{
+  background:linear-gradient(135deg,#0a74d1 0%,#0060af 46%,#003a7d 100%)!important;color:#fff!important;
+  border:1px solid rgba(255,255,255,.28)!important;
+  box-shadow:0 14px 30px -12px rgba(0,70,160,.6),inset 0 1px 0 rgba(255,255,255,.3)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.atm-card::before{background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.26),rgba(255,255,255,0) 70%)!important}
+.atm-card::after{border-color:rgba(255,255,255,.07)!important}
+.atm-card .atm-value{color:#fff!important;text-shadow:0 2px 6px rgba(0,0,0,.25)!important}
+.atm-card.neg .atm-value{color:#ffd2d2!important}
+.atm-card .atm-eye{color:#fff!important;background:rgba(255,255,255,.2)!important;border:0!important}
+.atm-card .atm-lbl,.atm-card .atm-brand span{opacity:.85!important}
+
+/* ===== Backdrop di mode gelap ===== */
+:root[data-theme="dark"]{background:var(--page);background-attachment:fixed}
+:root[data-theme="dark"] body,:root[data-theme="dark"] body:not(.has-sb){background:transparent!important}
+.mcard .mc-h>b{white-space:nowrap;flex:none}
+/* Dark: card di dalam card & elemen terang tetap gelap (sebelumnya putih -> teks tak terbaca) */
+:root[data-theme="dark"] .card .tw,:root[data-theme="dark"] .acc .tw{background:transparent}
+:root[data-theme="dark"] .card .mcard,:root[data-theme="dark"] .card .stat,:root[data-theme="dark"] .card .hsc,:root[data-theme="dark"] .card .spk-c,
+:root[data-theme="dark"] .card .ru-c,:root[data-theme="dark"] .card .nt-a,:root[data-theme="dark"] .card .nt-i,:root[data-theme="dark"] .card .jdm .jr,
+:root[data-theme="dark"] .acc .mcard,:root[data-theme="dark"] .acc .card,:root[data-theme="dark"] .tw .mcard{
+  background:#1b2733;border:1px solid var(--bd);color:var(--tx)}
+:root[data-theme="dark"] .kpb>div:last-child{background:#1b2733}
+:root[data-theme="dark"] #appbg::after{background:transparent}
+:root[data-theme="dark"] #appbg{opacity:calc(var(--bdcl,.5)*1.2)}
 </style>
 </body>
 </html>
