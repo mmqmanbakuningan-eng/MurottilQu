@@ -22,7 +22,7 @@
 (function(){
 'use strict';
 var KEY='er-tema-ui',
-    DEF={accent:'#16A34A',tint:'#F8FAFC',glass:'soft',kontras:50,bd:''},
+    DEF={accent:'#16A34A',tint:'#F8FAFC',glass:'soft',kontras:50,bd:'',bdclear:50},
     ACC=[['#16A34A','Hijau Emerald'],['#2563EB','Biru Ocean'],['#0D9488','Teal'],['#EA580C','Oranye'],['#7C3AED','Ungu']],
     TINT=[['#FFFFFF','Putih Bersih'],['#F8FAFC','Abu-abu Lembut'],['#FAF8F5','Krem Hangat'],['#F0FDF4','Hijau Mint Tipis']],
     GL=[['soft','Transparan Lembut','Blur tinggi, transparansi ringan'],['solid','Solid / Kontras Tinggi','Lebih pekat, teks lebih mudah dibaca']],
@@ -56,6 +56,7 @@ function load(){
       if(j.glass==='soft'||j.glass==='solid')o.glass=j.glass;
       if(kok(j.kontras)!==null)o.kontras=kok(j.kontras);
       if(BD.indexOf(j.bd)>=0)o.bd=String(j.bd);
+      if(kok(j.bdclear)!==null)o.bdclear=kok(j.bdclear);
     }
   }catch(e){}
   return o;
@@ -77,6 +78,7 @@ function cfgTema(){
     if(CFG.tg==='soft'||CFG.tg==='solid')o.glass=CFG.tg;
     if(kok(CFG.kt)!==null)o.kontras=kok(CFG.kt);
     if(BD.indexOf(CFG.bd||'')>=0)o.bd=String(CFG.bd||'');
+    if(/^(100|[1-9]?\d)$/.test(String(CFG.tbc===undefined?'':CFG.tbc)))o.bdclear=Number(CFG.tbc);
     return Object.keys(o).length?o:null;
   }catch(e){return null;}
 }
@@ -88,7 +90,8 @@ function cfgAcc(){
 function get(){
   var L=LAST||{},c=cfgTema()||{},s=load();
   var kt=[L.kontras,c.kontras,s.kontras].filter(function(x){return typeof x==='number';})[0];
-  return{accent:L.accent||c.accent||s.accent||cfgAcc()||DEF.accent,tint:L.tint||c.tint||s.tint||DEF.tint,glass:L.glass||c.glass||s.glass||DEF.glass,kontras:typeof kt==='number'?kt:DEF.kontras,bd:L.bd!==undefined?L.bd:(c.bd!==undefined?c.bd:(s.bd!==undefined?s.bd:DEF.bd))};
+  var bc=[L.bdclear,c.bdclear,s.bdclear].filter(function(x){return typeof x==='number';})[0];
+  return{accent:L.accent||c.accent||s.accent||cfgAcc()||DEF.accent,tint:L.tint||c.tint||s.tint||DEF.tint,glass:L.glass||c.glass||s.glass||DEF.glass,kontras:typeof kt==='number'?kt:DEF.kontras,bdclear:typeof bc==='number'?bc:DEF.bdclear,bd:L.bd!==undefined?L.bd:(c.bd!==undefined?c.bd:(s.bd!==undefined?s.bd:DEF.bd))};
 }
 
 /* ---------- variabel tema ---------- */
@@ -134,6 +137,7 @@ function vars(e){
 function apply(){
   var e=get(),v=vars(e),r=document.documentElement,s=r.style;
   for(var k in v)s.setProperty(k,v[k]);
+  s.setProperty('--bdcl',(e.bdclear/100).toFixed(2));
   r.setAttribute('data-glass',e.glass);
   try{var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',e.accent);}catch(x){}
   bdApply(e.bd);
@@ -222,7 +226,8 @@ function stSet(txt,cls){
 function picks(){
   var c=cfgTema()||{},s=load();
   var kk=typeof s.kontras==='number'?s.kontras:(typeof c.kontras==='number'?c.kontras:'');
-  return{accent:s.accent||c.accent||'',tint:s.tint||c.tint||'',glass:s.glass||c.glass||'',kontras:kk,bd:(s.bd!==undefined?s.bd:(c.bd!==undefined?c.bd:''))};
+  var kb=(s.bdclear!==undefined?s.bdclear:(c.bdclear!==undefined?c.bdclear:''));
+  return{accent:s.accent||c.accent||'',tint:s.tint||c.tint||'',glass:s.glass||c.glass||'',kontras:kk,bdclear:kb,bd:(s.bd!==undefined?s.bd:(c.bd!==undefined?c.bd:''))};
 }
 function push(payload){
   var can=false;
@@ -234,10 +239,10 @@ function push(payload){
   var prev=null;
   try{
     if(typeof CFG!=='undefined'&&CFG){
-      prev={ta:CFG.ta||'',tt:CFG.tt||'',tg:CFG.tg||'',kt:CFG.kt||'',bd:CFG.bd||''};
+      prev={ta:CFG.ta||'',tt:CFG.tt||'',tg:CFG.tg||'',kt:CFG.kt||'',bd:CFG.bd||'',tbc:CFG.tbc||''};
       var p=payload||{};
       CFG.ta=p.accent||'';CFG.tt=p.tint||'';CFG.tg=p.glass||'';CFG.kt=(p.kontras===undefined||p.kontras==='')?'':String(p.kontras);
-      CFG.bd=p.bd!==undefined?p.bd:'';
+      CFG.bd=p.bd!==undefined?p.bd:'';CFG.tbc=(p.bdclear===undefined||p.bdclear==='')?'':String(p.bdclear);
       try{localStorage.setItem('er-cfg',JSON.stringify(CFG));}catch(x){}
       apply();sync();
     }
@@ -247,7 +252,7 @@ function push(payload){
     rpc('saveTema',{tema:payload||{}}).then(function(){
       stSet('Tersimpan di server','ok');
     }).catch(function(err){
-      try{if(prev&&typeof CFG!=='undefined'&&CFG){CFG.ta=prev.ta;CFG.tt=prev.tt;CFG.tg=prev.tg;CFG.kt=prev.kt;CFG.bd=prev.bd;apply();sync();}}catch(x){}
+      try{if(prev&&typeof CFG!=='undefined'&&CFG){CFG.ta=prev.ta;CFG.tt=prev.tt;CFG.tg=prev.tg;CFG.kt=prev.kt;CFG.bd=prev.bd;CFG.tbc=prev.tbc;apply();sync();}}catch(x){}
       stSet('Gagal menyimpan','er');
       try{toast((err&&err.message)||'Gagal menyimpan tema ke server','er');}catch(x){}
     });
@@ -261,6 +266,7 @@ function pick(k,val){
   else if(k==='glass'){if(val!=='soft'&&val!=='solid')return;s.glass=val;}
   else if(k==='kontras'){var kv=kok(val);if(kv===null)return;s.kontras=kv;}
   else if(k==='bd'){if(BD.indexOf(val)<0)return;s.bd=val;}
+  else if(k==='bdclear'){var nb=Number(val);if(!isFinite(nb))return;s.bdclear=Math.max(0,Math.min(100,Math.round(nb)));}
   else return;
   save(s);
   LAST=LAST||{};LAST[k]=s[k];
@@ -318,6 +324,7 @@ function bdPilih(inp){
     try{toast((err&&err.message)||'Gagal memproses gambar backdrop','er');}catch(x){}
   });
 }
+function pickBc(v){var n=Number(v);if(!isFinite(n))return;pick('bdclear',Math.max(0,Math.min(100,Math.round(n))));}
 function bdHapus(){
   if(typeof CFG==='undefined'||!CFG)return;
   CFG.bdimg='';
@@ -335,7 +342,7 @@ function card(){
   var e=get(),A=e.accent.toUpperCase(),T=e.tint.toUpperCase(),pre=ACC.some(function(a){return a[0]===A;});
   var h='<div class="card mt" id="tm-card">'+
     '<div class="bt" style="flex-wrap:wrap;gap:8px"><div class="tm-card-tx"><h3>Tampilan &amp; Warna</h3>'+
-    '<p class="mu">Tersimpan otomatis di <b>server</b>, jadi berlaku untuk semua perangkat yang membuka aplikasi ini &mdash; bukan hanya perangkat ini. Warna utama di sini menggantikan warna primary pada kartu &ldquo;Logo &amp; warna&rdquo; di bawah; saat di-reset, warna pada kartu tersebut (atau warna bawaan) dipakai lagi.</p></div>'+
+    '<p class="mu">Tersimpan otomatis di <b>server</b>, jadi berlaku untuk semua perangkat yang membuka aplikasi ini &mdash; bukan hanya perangkat ini. Warna utama di sini menggantikan warna primary pada kartu &ldquo;Warna aplikasi&rdquo; di bawah; saat di-reset, warna pada kartu tersebut (atau warna bawaan) dipakai lagi.</p></div>'+
     '<div class="tm-h">Mode hemat daya (HP low-spec)</div>'+
     '<div class="row" style="gap:8px;align-items:center;margin:6px 0 4px;flex-wrap:wrap"><button type="button" class="btn ghost sm" id="tm-pf" aria-pressed="'+(document.body.classList.contains('pfmt')?'true':'false')+'" onclick="ErTheme.perf()">'+(document.body.classList.contains('pfmt')?'Mode hemat: AKTIF':'Mode hemat: nonaktif')+'</button><span class="mu" style="font-size:.8rem;flex:1;min-width:200px">Mematikan efek kaca (glassmorphism), bayangan &amp; animasi agar tidak patah-patah di HP kentang. Aktif otomatis di HP low-spec.</span></div>'+
     '<div class="tm-act"><span class="tm-st" id="tm-st" role="status" aria-live="polite"></span><button type="button" class="btn ghost sm" onclick="ErTheme.reset()">Reset ke Default</button></div></div>';
@@ -378,6 +385,14 @@ function card(){
     (img?'<button type="button" class="btn ghost sm" onclick="ErTheme.bdHapus()">Hapus gambar</button>':'')+
     '<span class="mu" style="font-size:.76rem">Disarankan gambar lembut/terang; otomatis diperkecil. JPG/PNG/WebP.</span></div>';
 
+  var bcv=e.bdclear;
+  h+='<div class="tm-h" id="tm-hbc">Kejelasan backdrop</div>'+
+    '<div class="kt-row" role="group" aria-labelledby="tm-hbc">'+
+    '<input type="range" id="bc-r" min="0" max="100" step="1" value="'+bcv+'" aria-label="Kejelasan backdrop" oninput="ErTheme.pickBc(this.value)">'+
+    '<span class="kt-nw"><input type="number" class="in" id="bc-n" min="0" max="100" step="1" value="'+bcv+'" inputmode="numeric" aria-label="Kejelasan backdrop 0 sampai 100" oninput="ErTheme.pickBc(this.value)"><b>%</b></span>'+
+    '<button type="button" class="btn ghost sm" onclick="ErTheme.pickBc(50)">Setel ulang</button></div>'+
+    '<p class="mu" style="margin:8px 0 0">Atur seberapa jelas gambar atau pola backdrop terlihat (dalam persen). Semakin kecil semakin samar sehingga teks lebih mudah dibaca. Tersimpan di server bersama tema lain.</p>';
+
   h+='<div class="tm-h">Pratinjau</div><div class="tm-pv" aria-hidden="true"><i class="tm-b1"></i><i class="tm-b2"></i>'+
     '<div class="tm-pvc"><b>Contoh popup</b><div class="mu" style="margin:2px 0 10px">Teks di atas kaca tetap mudah dibaca.</div>'+
     '<input class="in" tabindex="-1" placeholder="Contoh isian formulir" readonly>'+
@@ -390,6 +405,9 @@ function sync(){
   qa('.tm-tn').forEach(function(b){var on=b.getAttribute('data-v')===T;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});
   qa('.tm-gs').forEach(function(b){var on=b.getAttribute('data-v')===e.glass;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});
   qa('.tm-bd').forEach(function(b){var on=b.getAttribute('data-v')===e.bd;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});
+  var bcr=document.getElementById('bc-r'),bcn=document.getElementById('bc-n');
+  if(bcr&&document.activeElement!==bcr)bcr.value=e.bdclear;
+  if(bcn&&document.activeElement!==bcn)bcn.value=e.bdclear;
   var cu=document.getElementById('tm-cust');
   if(cu){
     if(document.activeElement!==cu&&cu.value.toLowerCase()!==A.toLowerCase())cu.value=A.toLowerCase();
@@ -399,7 +417,7 @@ function sync(){
   var ht=document.getElementById('tm-hint');if(ht)ht.hidden=!(cr(A,'#ffffff')<3);
 }
 
-window.ErTheme={pick:pick,reset:reset,apply:apply,sync:sync,card:card,get:get,onColor:onCol,contrast:cr,bdPilih:bdPilih,bdHapus:bdHapus,
+window.ErTheme={pick:pick,reset:reset,apply:apply,sync:sync,card:card,get:get,onColor:onCol,contrast:cr,bdPilih:bdPilih,bdHapus:bdHapus,pickBc:pickBc,
     perf:function(){var on=!document.body.classList.contains('pfmt');try{perfSet(on);}catch(e){document.body.classList.toggle('pfmt',on);}try{toast(on?'Mode hemat daya AKTIF — efek kaca dimatikan':'Mode hemat daya nonaktif — efek kaca kembali','ok');}catch(e){}}};
 apply();
 /* sinkron antar tab / jendela */
@@ -889,9 +907,9 @@ th,td{font-size:.82rem}
 
 
 
-.lg{display:inline-flex;width:38px;height:38px;flex:none;filter:drop-shadow(0 8px 12px rgba(var(--pr-rgb,22,163,74),.38))}
+.lg{display:inline-flex;width:var(--lgw,38px);height:var(--lgw,38px);flex:none;filter:drop-shadow(0 8px 12px rgba(var(--pr-rgb,22,163,74),.38))}
 .lg svg{width:100%;height:100%}
-.lg-xl{width:64px;height:64px;margin:0 auto 6px}
+.lg-xl{width:calc(var(--lgw,38px)*1.7);height:calc(var(--lgw,38px)*1.7);margin:0 auto 6px}
 .lg-s{width:28px;height:28px}
 .sb-top{display:flex;align-items:center;gap:12px}
 .login .lg{display:flex}
@@ -914,7 +932,7 @@ html{scroll-behavior:smooth}
 .splash .spin{width:56px;height:56px;color:var(--mu);animation:splashSpin 1s linear infinite}
 @keyframes splashSpin{to{transform:rotate(-360deg)}}
 @keyframes splashPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.92);opacity:.75}}
-@media(max-width:860px){.lg{width:34px;height:34px}}
+@media(max-width:860px){.lg{width:calc(var(--lgw,38px)*.9);height:calc(var(--lgw,38px)*.9)}}
 @media(prefers-reduced-motion:reduce){.splash .spin{animation-duration:2.4s}}
 .sq{position:relative;max-width:520px;width:88vw;box-sizing:border-box;text-align:center;margin:0 auto;padding:26px 28px 24px;border:2px solid rgba(var(--pr-rgb,22,163,74),.16);box-shadow:0 0 0 4px color-mix(in srgb,var(--pr) 12%,transparent);border-radius:18px;opacity:0;animation:sqIn .7s ease .1s forwards}
 .sq-t{margin:0;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:1.28rem;line-height:1.6;color:var(--tx)}
@@ -1284,7 +1302,7 @@ html.pwa-can .pwa-btn{display:inline-flex}
 /* ===== Mobile: bottom navigation, FAB menu tambahan, ikon card biru sejajar ===== */
 #mbn,#mbn-sheet,#mbn-scrim{display:none}
 @media(max-width:860px),(max-width:1024px) and (orientation:portrait){
-  #sb,#sbov,#nmenu{display:none!important}
+  /* sidebar mode HP: drawer yang dibuka lewat tombol menu di header (aturan #sb/#sbov/#nmenu ada di blok drawer atas) */
   body.has-sb{padding-left:0}
   /* card biru: semua ikon dalam satu baris */
   .hero-rc{flex-wrap:nowrap;gap:8px}
@@ -1472,19 +1490,24 @@ const canAbs=r=>r==='ADMIN'||r==='TU';
 const tabAwal=r=>r==='WALIMURID'?'dash':'dbd';
 const viewAwal=r=>r==='WALIMURID'?'dash':'dbd';
 function tabsFor(r){
-  const ABS='Absensi',NIL='Kelas',SET='Pengaturan',o=[];
-  o.push({k:'dbd',l:'Beranda',i:'home',g:'Beranda'});
-  if(r==='USTADZ'&&rkKeys(r).length)o.push({k:'rklap',l:'Rekap',i:'dash',g:'Rekap'});
-  if(r==='ADMIN'||r==='TU'||r==='PIMPINAN')o.push({k:'absen',l:'Absen ustadz',i:'chk',g:ABS});
-  if(r==='ADMIN'||r==='TU')o.push({k:'jadwal',l:'Jadwal absen',i:'cal',g:ABS});
-  if(r==='ADMIN'||r==='KURIKULUM'||r==='PIMPINAN')o.push({k:'absmapel',l:'Absen santri',i:'checksq',g:ABS});
-  if(r==='ADMIN'||r==='KURIKULUM')o.push({k:'periode',l:'Kelas',i:'cal',g:NIL},{k:'naik',l:'Kenaikan kelas',i:'grad',g:NIL});
-  if(r==='ADMIN'||r==='BENDAHARA'||r==='PIMPINAN')o.push({k:'infaq',l:'Infaq',i:'users',g:'Bendahara'},{k:'kas',l:'Cashflow',i:'list',g:'Bendahara'},{k:'kasmasuk',l:'Pemasukan',i:'tup',g:'Bendahara'},{k:'kaskeluar',l:'Pengeluaran',i:'tdn',g:'Bendahara'},{k:'inventaris',l:'Inventaris',i:'box',g:'Bendahara'});
-  else if(r!=='USTADZ'&&r!=='WALIMURID')o.push({k:'kas',l:'Cashflow',i:'list',g:'Keuangan'});
-  if(r==='ADMIN')o.push({k:'hariefektif',l:'Hari efektif',i:'cal',g:SET});
-  if(r==='KURIKULUM')o.push({k:'pengkur',l:'Pengaturan',i:'gear',g:SET});
-  if(r==='TU')o.push({k:'santri',l:'Daftar santri',i:'users',g:SET});
-  if(r==='ADMIN')o.push({k:'pengaturan',l:'Pengaturan aplikasi',i:'gear',g:SET},{k:'user',l:'Master user',i:'user',g:SET},{k:'santri',l:'Daftar santri',i:'users',g:SET},{k:'kop',l:'Pengaturan kop',i:'tpl',g:SET},{k:'log',l:'Log aktivitas',i:'log',g:SET});
+  /* Menu sidebar datar. Menu dengan tab di dalam modul membawa daftar `subs` (tab internal). */
+  const o=[],put=(k,l,i,subs)=>o.push(subs?{k,l,i,subs}:{k,l,i});
+  put('dbd','Beranda','home');
+  if(r==='USTADZ'&&rkKeys(r).length)put('rklap','Rekap','dash');
+  if(r==='ADMIN'||r==='TU'||r==='PIMPINAN')put('absen','Absensi ustadz','chk',r==='PIMPINAN'?['isi','rekap']:['isi','jadwal','rekap']);
+  if(r==='ADMIN'||r==='KURIKULUM'||r==='PIMPINAN')put('absmapel','Absensi santri','checksq',['isi','rekap']);
+  if(r==='ADMIN'||r==='KURIKULUM')put('naik','Kenaikan kelas','grad');
+  if(r==='ADMIN'||r==='BENDAHARA'||r==='PIMPINAN'){
+    put('inventaris','Inventaris','box');
+    put('bendahara','Bendahara','wallet',['infaq','kas','kasmasuk','kaskeluar']);
+  }else if(r!=='USTADZ'&&r!=='WALIMURID')put('bendahara','Cashflow','list',['kas']);
+  if(r==='ADMIN'){
+    put('master','Data master','idcard',['user','santri','kelas','periode','kpg']);
+    put('kpg','Struktur Kepengurusan','users');
+    put('pengaturan','Pengaturan','gear',['pengumuman','hariefektif','identitas','tampilan','modul','role','koplog']);
+  }
+  if(r==='TU')put('master','Data master','idcard',['santri']);
+  if(r==='KURIKULUM'){put('master','Data master','idcard',['santri','kelas','periode']);put('pengaturan','Pengaturan','gear',['pengumuman']);}
   return o;
 }
 const roleBadge=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean).map(r=>`<span class="badge ${r==='USTADZ'?'b-ok':r==='PIMPINAN'||r==='WALIKELAS'?'b-wa':'b-er'}">${ROLE_L[r]||r}</span>`).join(' ');
@@ -1493,8 +1516,8 @@ const hasR=(g,r)=>rsOf(g).indexOf(r)>=0;
 const ROLE_PICK=['USTADZ','PIMPINAN','KURIKULUM','TU','WALIKELAS','BENDAHARA'];
 const sdBadge=g=>g.sd==='diganti'?'<span class="badge b-ok">Sudah diganti</span>':g.sd==='admin'?'<span class="badge b-er">Ditetapkan admin</span>':'<span class="badge b-wa">Default</span>';
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
-let P=[],G=[],LG=[],JD={},AB={},MP=[],SW=[],TOKEN=null,pend=0;
-let S={user:null,ar:'',view:'dash',tab:'dash',vp:'',q:'',fs:'',fu:'',ad:'',sa:false,qt:'',qk:'',nm:'',nk:'',nf:'',nt:'mp',njv:'',pm:'',pk:'',pj:'',pg:'',sm:'',sk:'',xm:'',xk:'',up:'',suq:'',suj:'',am:'',ami:'',ak:'',at:'isi',amd:'',arm:'',ae:'',aet:'isi',aed:'',aerm:'',akc:'',akb:'',iztab:'',sat:'',spt:'',srkat:'',kltab:'',kpf:'',kpq:'',kegj:'',wb:'',ws:''};
+let P=[],G=[],LG=[],JD={},AB={},MP=[],SW=[],KPG=[],TOKEN=null,pend=0;
+let S={user:null,ar:'',view:'dash',tab:'dash',vp:'',q:'',fs:'',fu:'',ad:'',sa:false,qt:'',qk:'',nm:'',nk:'',nf:'',nt:'mp',njv:'',pm:'',pk:'',pj:'',pg:'',sm:'',sk:'',xm:'',xk:'',up:'',suq:'',suj:'',am:'',ami:'',ak:'',at:'isi',amd:'',arm:'',ae:'',aet:'isi',aed:'',aerm:'',akc:'',akb:'',iztab:'',sat:'',spt:'',srkat:'',kltab:'',kpf:'',kpq:'',kegj:'',wb:'',ws:'',aust:'',ast:'',keu:'',mst:'',sdt:''};
 let WD=null;
 try{S.ar=localStorage.getItem('er-ar')||'';}catch(_){}
 S.lm='staf';
@@ -1610,7 +1633,7 @@ function navItems(){
   return tabsFor(u.r).map(t=>Object.assign({on:S.tab===t.k},t));
 }
 const inisial=n=>String(n||'').trim().split(/\s+/).slice(0,2).map(w=>(w[0]||'').toUpperCase()).join('')||'?';
-let CFG={nama:'MurottilQu',tag:'Sistem Administrasi Madrasah Murottil Quran',sek:'Pondok Pesantren Manbaul Huda Sidaraja',logo:'',q:[],wr:'',ws:'',wm:'0',ru:'1',lsh:'',lpd:'',bd:'',bdimg:''},NT=[],NTA=[],CGD=null;
+let CFG={nama:'MurottilQu',tag:'Sistem Administrasi Madrasah Murottil Quran',sek:'Pondok Pesantren Manbaul Huda Sidaraja',logo:'',q:[],wr:'',ws:'',wm:'0',ru:'1',lsh:'',lpd:'',bd:'',bdimg:'',lgsize:'m',mroles:'',tbc:''},NT=[],NTA=[],CGD=null;
 function brandHtml(n){
   n=String(n||'');
   const m=/^(.*[a-z])([A-Z][a-z]*)$/.exec(n);
@@ -1642,6 +1665,7 @@ function applyCfg(c){
   }else if(st)st.textContent='';
   try{const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',P||'#16A34A');}catch(_){}
   try{ErTheme.apply();}catch(_){}
+  try{document.documentElement.style.setProperty('--lgw',{s:'28px',m:'38px',l:'52px'}[CFG.lgsize]||'38px');}catch(_){}
   HQI=-1;
 }
 const ntSeenKey=()=>'er-nt-'+(S.user?S.user.id:'');
@@ -1680,7 +1704,7 @@ function ntOpen(){
 const qlUrl=k=>{const v=String((CFG&&CFG[k])||'').trim();return /^https?:\/\/\S+$/i.test(v)?v:'';};
 function qlOpen(k){const u=qlUrl(k);if(!u)return toast('Tautan belum diatur di Pengaturan aplikasi','er');window.open(u,'_blank','noopener,noreferrer');}
 function cfgInit(){
-  if(!CGD)CGD={nama:CFG.nama,tag:CFG.tag,sek:CFG.sek,logo:CFG.logo,wr:CFG.wr||'',ws:CFG.ws||'',wm:cfgMod('wm',false)?'1':'0',ru:cfgMod('ru',true)?'1':'0',lsh:CFG.lsh||'',lpd:CFG.lpd||'',q:(CFG.q||[]).map(x=>({t:x.t,l:x.l||''}))};
+  if(!CGD)CGD={nama:CFG.nama,tag:CFG.tag,sek:CFG.sek,logo:CFG.logo,wr:CFG.wr||'',ws:CFG.ws||'',wm:cfgMod('wm',false)?'1':'0',ru:cfgMod('ru',true)?'1':'0',lsh:CFG.lsh||'',lpd:CFG.lpd||'',lgsize:CFG.lgsize||'m',mroles:String(CFG.mroles||''),q:(CFG.q||[]).map(x=>({t:x.t,l:x.l||''}))};
   return CGD;
 }
 function cfgIn(k,v){cfgInit()[k]=v;cfgPv();}
@@ -1724,7 +1748,7 @@ function cfgSave(){
   if(!String(d.nama||'').trim())return toast('Nama aplikasi wajib diisi','er');
   d.lsh=String(d.lsh||'').trim();d.lpd=String(d.lpd||'').trim();
   if((d.lsh&&!/^https?:\/\/\S+$/i.test(d.lsh))||(d.lpd&&!/^https?:\/\/\S+$/i.test(d.lpd)))return toast('Tautan harus diawali http:// atau https://','er');
-  rpc('saveCfg',{cfg:{nama:String(d.nama).trim(),tag:d.tag,sek:d.sek,logo:d.logo,wr:d.wr,ws:d.ws,wm:d.wm,ru:d.ru,lsh:d.lsh,lpd:d.lpd,q:d.q.filter(x=>String(x.t||'').trim())}})
+  rpc('saveCfg',{cfg:{nama:String(d.nama).trim(),tag:d.tag,sek:d.sek,logo:d.logo,lgsize:d.lgsize||'m',mroles:String(d.mroles||''),wr:d.wr,ws:d.ws,wm:d.wm,ru:d.ru,lsh:d.lsh,lpd:d.lpd,q:d.q.filter(x=>String(x.t||'').trim())}})
     .then(()=>{toast('Pengaturan tersimpan','ok');CGD=null;render(true);}).catch(e=>toast(e.message,'er'));
 }
 function ntEdit(id){
@@ -1742,26 +1766,50 @@ function ntEdit(id){
     }}]);
 }
 function ntDelAsk(id){confirmM('Hapus pengumuman','Pengumuman ini akan dihapus dari notifikasi semua pengguna.',()=>run('delNt',{id},'Pengumuman dihapus'));}
-function aCfg(){
+/* ===== Pengaturan: tab di dalam modul (Pengumuman, Hari efektif, Identitas aplikasi,
+   Tampilan dan warna, Master modul, Master role, Pengaturan kop dan log) ===== */
+const cfgLgSize=()=>({s:'s',m:'m',l:'l'}[CFG.lgsize]||'m');
+function aCfgIdentitas(){
   const d=cfgInit();
   setTimeout(cfgPv,0);
-  return `<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Pengaturan aplikasi</h2></div><button class="btn pri" onclick="cfgSave()">Simpan pengaturan</button></div>`+
+  return `<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Identitas aplikasi</h2></div><button class="btn pri" onclick="cfgSave()">Simpan pengaturan</button></div>`+
   `<div class="card"><h3>Identitas aplikasi</h3><div id="cfg-pv" class="cfg-pv mt"></div>`+
     `<label for="cf-n">Nama aplikasi</label><input id="cf-n" class="in" maxlength="40" value="${esc(d.nama)}" oninput="cfgIn('nama',this.value)">`+
     `<label for="cf-t">Subjudul (halaman masuk)</label><input id="cf-t" class="in" maxlength="80" value="${esc(d.tag)}" oninput="cfgIn('tag',this.value)">`+
     `<label for="cf-s">Nama sekolah (tulisan kecil di bawah nama aplikasi)</label><input id="cf-s" class="in" maxlength="80" value="${esc(d.sek)}" placeholder="Contoh: Pondok Pesantren Manbaul Huda Sidaraja" oninput="cfgIn('sek',this.value)"></div>`+
-  ErTheme.card()+
-  `<div class="card mt"><h3>Logo &amp; warna</h3><div class="row" style="gap:14px;align-items:center;margin-top:10px"><div class="cfg-logo" id="cfg-lg"></div><div class="row"><label class="btn ghost sm" style="cursor:pointer">Pilih logo<input type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="cfgLogo(this)"></label><button class="btn ghost sm" id="cfg-lgd" onclick="cfgLogoDel()">Pakai logo bawaan</button></div></div>`+
-    ``+
-    `<div class="row" style="margin-top:14px;align-items:center;gap:10px"><label for="cf-w" style="margin:0;min-width:150px">Warna primary (utama)</label><input id="cf-w" type="color" value="${esc(d.wr||'#00674F')}" oninput="cfgIn('wr',this.value)" style="width:48px;height:34px;border:0;background:none;padding:0"><span class="mu">Header, bottom navigation, tombol, ikon beranda</span></div>`+
-    `<div class="row" style="margin-top:10px;align-items:center;gap:10px"><label for="cf-s2" style="margin:0;min-width:150px">Warna secondary (sekunder)</label><input id="cf-s2" type="color" value="${esc(d.ws||'#dc2626')}" oninput="cfgIn('ws',this.value)" style="width:48px;height:34px;border:0;background:none;padding:0"><span class="mu">Badge, tombol tengah navigasi, aksen</span></div>`+
-    `<div class="row" style="margin-top:12px"><button class="btn ghost sm" onclick="cfgWrDel()">Kembalikan bawaan (biru &amp; merah)</button></div></div>`+
-  `<div class="card mt"><h3>Modul halaman login</h3><p class="mu">Atur tab yang tampil di halaman masuk. Modul yang dinonaktifkan hanya disembunyikan, data dan kodenya tidak dihapus.</p>`+
-    `<label style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:12px"><input type="checkbox" ${d.wm==='1'?'checked':''} onchange="cfgIn('wm',this.checked?'1':'0')"> Modul Wali Murid</label></div>`+
+  `<div class="card mt"><h3>Logo aplikasi</h3><p class="mu">Logo tampil tanpa kotak pembungkus di sidebar dan halaman masuk, jadi tidak ada lagi pengaturan warna logo. Unggah logo, lalu pilih ukuran tampilannya.</p>`+
+    `<div class="row" style="gap:14px;align-items:center;margin-top:10px"><div class="cfg-logo" id="cfg-lg"></div><div class="row"><label class="btn ghost sm" style="cursor:pointer">Pilih logo<input type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="cfgLogo(this)"></label><button class="btn ghost sm" id="cfg-lgd" onclick="cfgLogoDel()">Pakai logo bawaan</button></div></div>`+
+    `<div class="row" style="margin-top:14px;gap:14px;flex-wrap:wrap" role="group" aria-label="Ukuran logo"><span class="mu" style="font-weight:600">Ukuran logo:</span>${[['s','Kecil'],['m','Sedang'],['l','Besar']].map(x=>`<label style="display:flex;align-items:center;gap:6px;font-weight:500;margin:0;cursor:pointer"><input type="radio" name="cf-lgsz" value="${x[0]}" ${cfgLgSize()===x[0]?'checked':''} onchange="cfgIn('lgsize','${x[0]}')"> ${x[1]}</label>`).join('')}</div></div>`+
   `<div class="card mt"><h3>Tautan Quick Menu</h3><p class="mu">Tautan aplikasi lain yang tampil di Quick Menu untuk semua role. Kosongkan untuk menyembunyikan ikonnya.</p>`+
     `<label for="cf-lsh">Link Slip Honor</label><input id="cf-lsh" class="in" type="url" inputmode="url" maxlength="500" placeholder="https://..." value="${esc(d.lsh)}" oninput="cfgIn('lsh',this.value)">`+
-    `<label for="cf-lpd">Link Perpus Digital</label><input id="cf-lpd" class="in" type="url" inputmode="url" maxlength="500" placeholder="https://..." value="${esc(d.lpd)}" oninput="cfgIn('lpd',this.value)"></div>`+
-  aNtCard();
+    `<label for="cf-lpd">Link Perpus Digital</label><input id="cf-lpd" class="in" type="url" inputmode="url" maxlength="500" placeholder="https://..." value="${esc(d.lpd)}" oninput="cfgIn('lpd',this.value)"></div>`;
+}
+function aCfgTampilan(){
+  const d=cfgInit();
+  return `<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Tampilan dan warna</h2></div></div>`+
+  ErTheme.card()+
+  `<div class="card mt"><h3>Warna aplikasi</h3><p class="mu">Dipakai bila tema di atas belum memilih warna utama sendiri (tema di atas menang bila keduanya terisi).</p>`+
+    `<div class="row" style="margin-top:14px;align-items:center;gap:10px"><label for="cf-w" style="margin:0;min-width:150px">Warna primary (utama)</label><input id="cf-w" type="color" value="${esc(d.wr||'#00674F')}" oninput="cfgIn('wr',this.value)" style="width:48px;height:34px;border:0;background:none;padding:0"><span class="mu">Header, tombol, ikon beranda</span></div>`+
+    `<div class="row" style="margin-top:10px;align-items:center;gap:10px"><label for="cf-s2" style="margin:0;min-width:150px">Warna secondary (sekunder)</label><input id="cf-s2" type="color" value="${esc(d.ws||'#dc2626')}" oninput="cfgIn('ws',this.value)" style="width:48px;height:34px;border:0;background:none;padding:0"><span class="mu">Badge, tombol tengah navigasi, aksen</span></div>`+
+    `<div class="row" style="margin-top:12px;align-items:center;gap:10px"><button class="btn ghost sm" onclick="cfgWrDel()">Kembalikan bawaan (hijau &amp; merah)</button><button class="btn pri" onclick="cfgSave()">Simpan pengaturan</button></div></div>`;
+}
+function aCfgModul(){
+  const d=cfgInit();
+  return `<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Master modul</h2></div><button class="btn pri" onclick="cfgSave()">Simpan pengaturan</button></div>`+
+  `<div class="card"><h3>Modul halaman login</h3><p class="mu">Atur modul yang tampil di halaman masuk. Modul yang dinonaktifkan hanya disembunyikan, data dan kodenya tidak dihapus.</p>`+
+    `<label style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:12px"><input type="checkbox" ${d.wm==='1'?'checked':''} onchange="cfgIn('wm',this.checked?'1':'0')"> Modul Wali Murid</label>`+
+    `<label style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:10px"><input type="checkbox" ${d.ru!=='0'?'checked':''} onchange="cfgIn('ru',this.checked?'1':'0')"> Modul Ruang Ujian</label></div>`;
+}
+const mrolesGet=()=>{try{const a=JSON.parse(CFG.mroles||'[]');if(Array.isArray(a)&&a.length)return ROLE_PICK.filter(r=>a.indexOf(r)>=0);}catch(_){}return ROLE_PICK.slice();};
+function cfgRoleTog(){const d=cfgInit();d.mroles=[...document.querySelectorAll('.cf-rl:checked')].map(e=>e.value).join(',');}
+function aCfgRole(){
+  const on=mrolesGet();
+  return `<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Master role</h2></div><button class="btn pri" onclick="cfgSave()">Simpan pengaturan</button></div>`+
+  `<div class="card"><h3>Role yang dapat dipilih saat menambah / mengubah user</h3><p class="mu">Role yang tidak dicentang tidak muncul lagi sebagai pilihan hak akses; user yang sudah memilikinya tetap berfungsi seperti biasa.</p>`+
+    `<div class="row" style="gap:8px 18px;margin-top:12px">${ROLE_PICK.map(r=>`<label style="display:flex;gap:6px;align-items:center;font-weight:500;margin:0;cursor:pointer"><input type="checkbox" class="cf-rl" value="${r}" ${on.indexOf(r)>=0?'checked':''} onchange="cfgRoleTog()"> ${esc(ROLE_L[r]||r)}</label>`).join('')}</div></div>`;
+}
+function aCfgKopLog(){
+  return `<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Pengaturan kop dan log</h2></div></div>`+kopListView()+`<div style="height:12px"></div>`+aLog();
 }
 function aNtCard(){
   return `<div class="card mt"><div class="bt" style="flex-wrap:wrap"><div><h3>Pengumuman (isi notifikasi)</h3></div>${ibAdd("ntEdit('')",'Buat pengumuman')}</div>`+
@@ -1838,12 +1886,7 @@ const NAVK={
 let NVO=[],NVL='';
 function nvSave(){try{localStorage.setItem('er-nvo',JSON.stringify(NVO));}catch(_){}}
 function navPar(n){
-  if((n.k==='kas'||n.k==='inventaris')&&S.user&&['ADMIN','BENDAHARA','PIMPINAN'].indexOf(S.user.r)<0)return '';
-  if(S.user&&S.user.r==='WALIMURID')return '';
-  if(S.user&&S.user.r==='USTADZ'){
-    if(n.k==='dash')return '';
-  }
-  return NAVK[n.k]||'';
+  return ''; /* sidebar datar: setiap menu berdiri sendiri, tab ada di dalam modul */
 }
 const NAV_TABBED=['pengkur','absmapel'];
 function navPlain(items){
@@ -1941,8 +1984,23 @@ function switchRole(r){
 function go(k){
   HSALF=false;cancelPend();if(k!=='kop')KED=null;HED=null;PED=null;IFR=null;KASK='';
   if(k==='rklap'||(k==='dbd'&&homeRk())){S.dt='';RAG=null;RAGB=false;AGR=null;AGRB=false;AKL=null;AKR=null;S.akc='';AKP=null;AKPB=false;AKSP=null;AKSPB=false;}
-  if(k==='absmapel'){AML=null;AMR=null;AMK=null;S.amd='';}
-  if(S.user.r==='USTADZ')S.view=k;else S.tab=k;
+  if(k==='absmapel'){AML=null;AMR=null;AMK=null;S.amd='';S.ast='';S.akc='';S.ami='';S.am='';S.ak='';}
+  if(k==='bendahara'&&['infaq','kas','kasmasuk','kaskeluar'].indexOf(S.keu)<0)S.keu='';
+  if(k==='master'&&['user','santri','kelas','periode','kpg'].indexOf(S.mst)<0)S.mst='';
+  if(k==='pengaturan'&&['pengumuman','hariefektif','identitas','tampilan','modul','role','koplog'].indexOf(S.sdt)<0)S.sdt='';
+  if(k==='absen')S.aust='';
+  if(S.user.r==='USTADZ')S.view=k;
+  else if(S.user.r==='WALIMURID')S.tab=k;
+  else{
+    /* pemetaan tab lama ke menu baru: keuangan -> Bendahara, data induk -> Data master, dst. */
+    if(k==='infaq'||k==='kas'||k==='kasmasuk'||k==='kaskeluar'){S.keu=k==='kas'?'kas':k;k='bendahara';}
+    else if(k==='user'||k==='santri'||k==='periode'){S.mst=k;k='master';}
+    else if(k==='jadwal'){S.aust='jadwal';k='absen';}
+    else if(k==='hariefektif'){S.sdt='hariefektif';k='pengaturan';}
+    else if(k==='kop'||k==='log'){S.sdt='koplog';k='pengaturan';}
+    else if(k==='pengkur'){S.sdt='pengumuman';k='pengaturan';}
+    S.tab=k;
+  }
   if(k==='naik')NKD=null;
   closeSb();render();
 }
@@ -1968,6 +2026,7 @@ function apply(s){
   P=s.P||[]; G=s.G||[]; LG=s.LG||[]; JD=s.JD||{}; AB=s.AB||{};
   MP=s.MP||[];if(MP.length&&S.ami&&!MP.some(m=>m.id===S.ami)){S.ami='';S.am='';S.ak='';AML=null;AMR=null;AMK=null;} SW=s.SW||[];
   KOPS=Array.isArray(s.KOPS)?s.KOPS:[];
+  KPG=Array.isArray(s.KPG)?s.KPG:[];
   NT=Array.isArray(s.NT)?s.NT:[];NTA=Array.isArray(s.NTA)?s.NTA:[];if(s.CFG)applyCfg(s.CFG);
   S.user=s.user||null;
   if(S.user){S.ar=S.user.r;try{localStorage.setItem('er-ar',S.ar);}catch(_){}}
@@ -2003,7 +2062,7 @@ function gsCall(action,token,p){
   return fetch(API_URL,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:action,token:token||null,p:p||{}})})
     .then(res=>{if(!res.ok)throw new Error('Koneksi gagal ('+res.status+')');lpBump(70);return res.json();}).then(d=>{lpBump(90);return d;});
 }
-const SVW={};"paSave paAktifkan paDel heSave infaqJenisSave infaqJenisDel infaqSave infaqEdit infaqDel infaqDelM nimMassal kasKatSave kasKatDel kasSave kasDel kasDelM invSave invDel invDelM logDelM fotoSimpan paJenisSave paJenisDel savePA delPA absMapelSave ubahAkun returnDraft setPeriode addPeriode deletePeriode saveJadwal saveAbsensi saveKop delKop setKopUtama saveCfg saveNt delNt saveUser resetUsername resetUsernameMassal resetSandiMassal resetSandi delUser importUstadz importSantri saveSantri delSantri delKelas".split(' ').forEach(x=>{SVW[x]=1;});
+const SVW={};"kpgSave paSave paAktifkan paDel heSave infaqJenisSave infaqJenisDel infaqSave infaqEdit infaqDel infaqDelM nimMassal kasKatSave kasKatDel kasSave kasDel kasDelM invSave invDel invDelM logDelM fotoSimpan paJenisSave paJenisDel savePA delPA absMapelSave ubahAkun returnDraft setPeriode addPeriode deletePeriode saveJadwal saveAbsensi saveKop delKop setKopUtama saveCfg saveNt delNt saveUser resetUsername resetUsernameMassal resetSandiMassal resetSandi delUser importUstadz importSantri saveSantri delSantri delKelas".split(' ').forEach(x=>{SVW[x]=1;});
 const SVP={v:0,t:0,n:0,h:0};
 const svLabel=a=>a==='pindahRole'?'Beralih ke '+(ROLE_L[S.ar]||'role lain')+'\u2026':/^del|Del$|^deletePeriode$/.test(a)?'Menghapus data\u2026':/^import/.test(a)?'Mengimpor data\u2026':'Menyimpan data\u2026';
 function svEl(){
@@ -2475,8 +2534,8 @@ function absMapelCards(){
   if(AMK.mode==='jadwal'){
     if(!AMK.kartu.length){
       const msg=(S.user.r==='USTADZ'&&!AMK.nmine)
-        ?'Belum ada jadwal mapel untuk Anda. Minta Admin mengisi jadwal mengajar Anda di Kelola penilaian (tab Jadwal mapel).'
-        :'Tidak ada jadwal mengajar pada hari ini'+esc(hariNm(AMK.hari))+'.'+(S.user.r==='USTADZ'?'':' Pilih tanggal lain, atau atur jadwal di Kelola penilaian (tab Jadwal mapel).');
+        ?'Belum ada jadwal mapel untuk Anda. Minta Admin mengatur jadwal mengajar Anda.'
+        :'Tidak ada jadwal mengajar pada hari ini'+esc(hariNm(AMK.hari))+'. Pilih tanggal lain.';
       return head+day+`<div class="note">${msg}</div>`;
     }
     AMPC=AMK.kartu;
@@ -2484,7 +2543,7 @@ function absMapelCards(){
   }
   const combos=AMK.kartu||[];
   AMPC=[];combos.forEach(a=>(a.ks||[]).forEach(k=>AMPC.push({mi:a.mi,m:a.m,k})));
-  if(!AMPC.length)return head+day+`<div class="note">${S.user.r==='USTADZ'?'Belum ada kelas untuk Anda pada periode ini.':'Belum ada kelas. Atur di menu Kelas.'}</div>`;
+  if(!AMPC.length)return head+day+`<div class="note">${S.user.r==='USTADZ'?'Belum ada kelas untuk Anda pada periode ini.':'Belum ada kelas. Atur kelas di menu Data master → Daftar kelas.'}</div>`;
   return head+day+`<div class="mcl">${AMPC.map(kartuBtn).join('')}</div>`;
 }
 function absGo(i){const c=AMPC[i];if(!c)return;S.ami=c.mi;S.am=c.m;S.ak=c.k;S.at='isi';render();}
@@ -2522,7 +2581,7 @@ function absIsiBody(ro){
   const day=`<div class="dnav"><button class="btn ghost ib" onclick="absShift(-1)" aria-label="Hari sebelumnya">‹</button><input type="date" class="in" value="${S.amd}" max="${t0}" aria-label="Tanggal absensi" onchange="absSetTgl(this.value)"><button class="btn ghost ib" onclick="absShift(1)" aria-label="Hari berikutnya">›</button></div>`;
   if(S.amd>t0)return`<div class="card">${day}<div class="note">Tanggal ini belum tiba, absensi belum bisa diisi.</div></div>`;
   if(AML===null)return`<div class="card">${day}<div class="mt">${lbar('Memuat daftar santri…')}</div></div>`;
-  if(!AML.sw.length)return`<div class="card">${day}<div class="note">Tidak ada santri terdaftar di kelas ${esc(S.ak)}. Tambahkan di menu Pengaturan → Daftar santri.</div></div>`;
+  if(!AML.sw.length)return`<div class="card">${day}<div class="note">Tidak ada santri terdaftar di kelas ${esc(S.ak)}. Tambahkan di menu Data master → Daftar santri.</div></div>`;
   const filled=AML.sw.filter(s=>hasOwn(AML.st,s.id)).length;
   const info=`<div class="mu"><b>${esc(tglL(S.amd))}</b><br>${filled} dari ${AML.sw.length} santri sudah diisi${AML.oleh?' · terakhir diisi: '+esc(AML.oleh):''}</div>`;
   const tbl=`<div class="mcl" style="margin-top:12px">${AML.sw.map(s=>`<div class="mcard"><div class="mc-h"><div><b>${esc(s.n)}</b></div>${absSel('abm-s',s.id,AML.st[s.id]||'',ro,'Status '+s.n)}</div></div>`).join('')||'<div class="mcard"><span class="mu">Belum ada santri.</span></div>'}</div>`;
@@ -2610,7 +2669,7 @@ function aklLoad(){
 function absKelasCards(){
   const wk=S.user.r==='USTADZ'||S.user.r==='WALIKELAS';
   const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Absensi kelas</h2></div></div>`;
-  if(!AKL.length)return head+`<div class="note">${wk?'Belum ada kelas santri.':'Belum ada kelas santri. Tambahkan data kelas &amp; santri terlebih dahulu di menu Pengaturan → Daftar santri.'}</div>`;
+  if(!AKL.length)return head+`<div class="note">${wk?'Belum ada kelas santri.':'Belum ada kelas santri. Tambahkan data kelas &amp; santri terlebih dahulu di menu Data master → Daftar santri.'}</div>`;
   return head+`<div class="mcl">${AKL.map((k,i)=>`<div class="mcard tap" role="button" tabindex="0" onclick="absKelasGo(${i})"><div class="mc-h"><div><b>Kelas ${esc(k)}</b></div><div class="mc-more">Buka</div></div></div>`).join('')}</div>`;
 }
 let AKP=null,AKPB=false,AKPM='';
@@ -3337,7 +3396,7 @@ function kasLoad(){
 function kasBulan(v){if(!v)return;S.kasb=v;KASK='';LVN.kas=0;render(true);}
 /* Mode halaman dari tab navigasi: kas = arus kas gabungan; kasmasuk = Pemasukan; kaskeluar = Pengeluaran.
    Tidak ada lagi tab di dalam Cashflow — Pemasukan & Pengeluaran naik jadi tab sendiri di sebelah Cashflow. */
-const kasMode=()=>S.tab==='kasmasuk'?'masuk':S.tab==='kaskeluar'?'keluar':'arus';
+const kasMode=()=>S.tab==='bendahara'?(S.keu==='kasmasuk'?'masuk':S.keu==='kaskeluar'?'keluar':'arus'):S.tab==='kasmasuk'?'masuk':S.tab==='kaskeluar'?'keluar':'arus';
 function kasOpen(k){
   const t=k==='masuk'?'kasmasuk':k==='keluar'?'kaskeluar':'kas';
   const ada=navItems().some(n=>n.k===t);   /* role tanpa tab itu tetap dibawa ke arus kas */
@@ -3559,7 +3618,7 @@ function paBuka(id){
 }
 function aPeriode(){
   if(!PAD)return'<div class="card mu">Data periode belum dimuat.</div>';
-  return`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Kelas</h2>${ibAdd("paBuka('')",'Periode baru')}</div>`+
+  return`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Daftar periode</h2>${ibAdd("paBuka('')",'Periode baru')}</div>`+
   `<div class="card"><h3>Periode = 6 bulan (semester ganjil &amp; genap)</h3><p class="mu" style="margin:6px 0 0">Satu periode ditetapkan 6 bulan, mengikuti semester sekolah: <b>ganjil</b> (Juli&ndash;Desember) dan <b>genap</b> (Januari&ndash;Juni), dengan nama periode otomatis (contoh: Ganjil 2026/2027). Berbeda dari sekolah yang menaikkan kelas setiap 2 periode (1 tahun), di aplikasi ini <b>kenaikan kelas dicek setiap akhir periode (6 bulan)</b>: pilih santri mana yang naik kelas, tinggal, pindah, atau keluar di tab <b>Kenaikan kelas</b>.</p></div>`+
   (PAD.list.length?PAD.list.map(x=>`<div class="card mt"><div class="bt" style="flex-wrap:wrap"><div><h3>${esc(x.nama)} <span class="badge b-${paSt[x.status]}">${x.status}</span></h3><p class="mu">${esc(tglL(x.mulai))} s.d. ${esc(tglL(x.selesai))}</p></div><div class="row">`+
     (x.status!=='ARSIP'?ib('',`paBuka('${esc(x.id)}')`,'edit','Atur periode'):'')+
@@ -3623,7 +3682,7 @@ function aNaik(){
     (aktif?`<p class="mu mt">Periode berjalan: <b>${esc(aktif.nama)}</b> · ${esc(tglL(aktif.mulai))} s.d. ${esc(tglL(aktif.selesai))}</p>`:'<p class="mu mt">Belum ada periode aktif.</p>')+
     (dr?`<p class="mu">Draf periode berikutnya: <b>${esc(dr.nama)}</b> · ${esc(tglL(dr.mulai))} s.d. ${esc(tglL(dr.selesai))}</p>`:'')+
     `</div>`;
-  if(!aktif&&!dr)return head+info+`<div class="card mt"><div class="note">Belum ada periode. Buat dulu periode pertama di tab Kelas.</div></div>`;
+  if(!aktif&&!dr)return head+info+`<div class="card mt"><div class="note">Belum ada periode. Buat dulu periode pertama di menu Data master → Daftar periode.</div></div>`;
   if(!NKD||NKD.key!==(dr?dr.id:'baru'))naikLoad();
   return head+info+naikEditor();
 }
@@ -3640,7 +3699,7 @@ function naikEditor(){
   return `<div class="card mt"><h3>Penempatan santri untuk ${esc(NKD.nama)}${NKD.id?' (draf tersimpan)':''}</h3>`+
     `<p class="mu">Pilih kelas tiap santri untuk periode berikutnya: naik, tinggal, pindah, atau keluar. Gunakan &ldquo;Tandai semua naik kelas&rdquo; lalu ubah santri yang tidak naik.</p>`+
     `<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn ghost sm" onclick="naikSemua()">Tandai semua naik kelas</button><span class="mu" id="naik-sum">${naikSumTxt()}</span>${NKD.id?`<button class="btn pri sm" onclick="naikAktif('${esc(NKD.id)}')">Aktifkan periode ini</button>`:''}</div>`+
-    (kosong.length?`<p class="mu mt">Catatan: kelas ${esc(kosong.join(', '))} belum punya materi/ustadz di draf ini — tetap bisa dipakai, tetapi absensi per materi belum tersedia. Atur di tab Kelas.</p>`:'')+
+    (kosong.length?`<p class="mu mt">Catatan: kelas ${esc(kosong.join(', '))} belum punya materi/ustadz di draf ini — tetap bisa dipakai, tetapi absensi per materi belum tersedia. Atur di menu Data master → Daftar kelas.</p>`:'')+
     `<div class="mcl mt">${sw.map(s=>`<div class="mcard"><div class="mc-h"><div><b>${esc(s.n)}</b><div class="mc-sub">Kelas sekarang: ${esc(s.k||'-')}</div></div><select class="in" aria-label="Kelas ${esc(s.n)}" onchange="naikSet('${esc(s.id)}',this.value)">${opsi(NKD.santri[s.id])}</select></div></div>`).join('')||`<div class="mcard"><span class="mu">Belum ada santri.</span></div>`}</div>`+
     `<div class="row mt" style="gap:8px;align-items:center;flex-wrap:wrap"><button class="btn pri" onclick="naikSimpan()">Simpan penempatan</button><span class="mu">Disimpan sebagai draf ${esc(NKD.nama)} — aktifkan untuk memindahkan santri.</span></div></div>`;
 }
@@ -3655,7 +3714,7 @@ function naikSemua(){
     if(nk&&ada[nk]&&nk!==cur){NKD.santri[id]=nk;n++;}
   });
   render(true);
-  toast(n?'Santri ditandai naik ke kelas berikutnya. Periksa kembali, ubah yang tidak naik.':'Tidak ada kelas tujuan (contoh 8A) di draf kelas. Tambahkan dulu kelasnya di tab Kelas.',n?'ok':'');
+  toast(n?'Santri ditandai naik ke kelas berikutnya. Periksa kembali, ubah yang tidak naik.':'Tidak ada kelas tujuan (contoh 8A) di draf kelas. Tambahkan dulu kelasnya di menu Data master → Daftar kelas.',n?'ok':'');
 }
 function naikSimpan(){
   if(!NKD)return;
@@ -3664,11 +3723,46 @@ function naikSimpan(){
 }
 function naikAktif(id){confirmM('Aktifkan periode','Santri dipindahkan ke kelas pilihannya di draf ini dan periode berjalan menjadi arsip. Tindakan ini tidak bisa dibatalkan.',()=>run('paAktifkan',{id},'Periode diaktifkan',()=>{NKD=null;AMK=null;}));}
 
+/* ===== Tab di dalam modul (menu sidebar datar): pindah tab tanpa menambah menu sidebar baru ===== */
+const SUBS_MODUL={
+  absen:['isi','jadwal','rekap'],absmapel:['isi','rekap'],bendahara:['infaq','kas','kasmasuk','kaskeluar'],
+  master:['user','santri','kelas','periode','kpg'],pengaturan:['pengumuman','hariefektif','identitas','tampilan','modul','role','koplog']
+};
+const SUB_LBL={isi:'Absensi',jadwal:'Jadwal absen',rekap:'Rekap bulanan',infaq:'Infaq',kas:'Cashflow',kasmasuk:'Pemasukan',kaskeluar:'Pengeluaran',user:'Master user',santri:'Daftar santri',kelas:'Daftar kelas',periode:'Daftar periode',kpg:'Kepengurusan',pengumuman:'Pengumuman',hariefektif:'Hari efektif',identitas:'Identitas aplikasi',tampilan:'Tampilan dan warna',modul:'Master modul',role:'Master role',koplog:'Pengaturan kop dan log'};
+const subOf=(k,cur)=>{const t=tabsFor(S.user.r).find(x=>x.k===k),l=(t&&t.subs)||SUBS_MODUL[k]||[];return l.indexOf(cur)>=0?cur:(l[0]||'');};
+const subBar=(k,cur,fn)=>`<div class="dnav dtabs" style="margin:12px 0;flex-wrap:wrap">${(((tabsFor(S.user.r).find(x=>x.k===k)||{}).subs)||SUBS_MODUL[k]||[]).map(s=>`<button class="btn ${cur===s?'pri':'ghost'}" onclick="${fn}('${s}')">${esc(SUB_LBL[s]||s)}</button>`).join('')}</div>`;
+function vAbsenUst(){
+  S.aust=subOf('absen',S.aust);
+  return subBar('absen',S.aust,'austGo')+(S.aust==='isi'?aAbsen():S.aust==='jadwal'?aJadwal():vRekapAbsDbd());
+}
+const austGo=k=>{S.aust=k;render(true);};
+function vAbsSantri(){
+  S.ast=subOf('absmapel',S.ast);
+  const bar=subBar('absmapel',S.ast,'astGo');
+  if(S.ast==='rekap')return bar+(S.akc?absKelasBody():absKelasCards());
+  return bar+(S.ami&&S.ak?vAbsMapel():absMapelCards());
+}
+const astGo=k=>{S.ast=k;if(k==='rekap'){S.akc='';AKL=null;AKLB=false;}S.ami='';S.am='';S.ak='';AMK=null;S.at='isi';render(true);};
+function vBendahara(){
+  S.keu=subOf('bendahara',S.keu);
+  return subBar('bendahara',S.keu,'keuGo')+(S.keu==='infaq'?vInfaq():vKas());
+}
+const keuGo=k=>{S.keu=k;KASK='';render(true);};
+function vMaster(){
+  S.mst=subOf('master',S.mst);
+  return subBar('master',S.mst,'mstGo')+(S.mst==='user'?aUser():S.mst==='santri'?aNilaiSw():S.mst==='kelas'?aKelasTab():S.mst==='periode'?aPeriode():vKepengurusan(true));
+}
+const mstGo=k=>{S.mst=k;render(true);};
+function vPengaturan(){
+  S.sdt=subOf('pengaturan',S.sdt);
+  return subBar('pengaturan',S.sdt,'sdtGo')+(S.sdt==='pengumuman'?aNtCard():S.sdt==='hariefektif'?aHariEf():S.sdt==='identitas'?aCfgIdentitas():S.sdt==='tampilan'?aCfgTampilan():S.sdt==='modul'?aCfgModul():S.sdt==='role'?aCfgRole():aCfgKopLog());
+}
+const sdtGo=k=>{S.sdt=k;render(true);};
 function vAdmin(){
   if(S.user.mc){setTimeout(autoAkun,80);return`<div class="card"><h2>Keamanan akun</h2><p class="mu mt">Anda wajib mengganti kata sandi bawaan sebelum dapat menggunakan aplikasi. Username bawaan juga dapat Anda ubah.</p><button class="btn pri" style="margin-top:16px" onclick="akunM()">Atur akun sekarang</button></div>`;}
   const al=tabsFor(S.user.r).map(t=>t.k);
   if(al.indexOf(S.tab)<0)S.tab=al[0]||'dbd';
-  return({dbd:vHome,rklap:vDbd,pengaturan:aCfg,absen:aAbsen,jadwal:aJadwal,user:aUser,kop:aKop,log:aLog,santri:aNilaiSw,pengkur:aPengKur,absmapel:vAbsMapel,infaq:vInfaq,kas:vKas,kasmasuk:vKas,kaskeluar:vKas,inventaris:vInv,hariefektif:aHariEf,periode:aPeriode,naik:aNaik}[S.tab]||vHome)();
+  return({dbd:vHome,rklap:vDbd,absen:vAbsenUst,absmapel:vAbsSantri,naik:aNaik,inventaris:vInv,bendahara:vBendahara,master:vMaster,kpg:vKepengurusan,pengaturan:vPengaturan}[S.tab]||vHome)();
 }
 
 /* ===== Beranda: pengumuman terbaru ===== */
@@ -4082,8 +4176,8 @@ function vHomeMob(){
   const tile=(n,x)=>`<button type="button" class="sh-q${x?' sh-x':''}" onclick="go('${n.k}')" aria-label="${esc(n.l)}"><span class="sh-qi">${ico(n.i)}${bdg(n)}</span><span class="sh-ql">${esc(lb(n))}</span></button>`;
   const ntN=ntAct().length+ntPending().length;
   const ex=(l,i,oc,b,bc,cl)=>`<button type="button" class="sh-q sh-x${cl?' '+cl:''}" onclick="${oc}" aria-label="${esc(l)}"><span class="sh-qi">${ico(i)}${b!==undefined?`<i class="sh-qb${bc?' '+bc:''}"${b?'':' hidden'}>${b>99?'99+':b}</i>`:''}</span><span class="sh-ql">${esc(l)}</span></button>`;
-  const extra=ex('Notifikasi','bell','ntOpen()',ntN,'sh-ntb')+(qlUrl('lpd')?ex('Perpus Digital','lib',"qlOpen('lpd')"):'')+ex('About Me','me',"go('aboutme')")+ex('Keluar','out','logout()',undefined,'','sh-out');
-  const more=`<button type="button" class="sh-q sh-more" onclick="this.closest('.sh-qg').classList.toggle('open')" aria-label="Menu lainnya"><span class="sh-qi"><i class="fa-solid fa-grip fi" aria-hidden="true"></i><i class="sh-qb sh-ntb"${ntN?'':' hidden'}>${ntN>99?'99+':ntN}</i></span><span class="sh-ql">More</span></button>`;
+  const extra=(qlUrl('lpd')?ex('Perpus Digital','lib',"qlOpen('lpd')"):'')+ex('About Me','me',"go('aboutme')")+ex('Keluar','out','logout()',undefined,'','sh-out');
+  const more=`<button type="button" class="sh-q sh-more" onclick="this.closest('.sh-qg').classList.toggle('open')" aria-label="Menu lainnya"><span class="sh-qi"><i class="fa-solid fa-grip fi" aria-hidden="true"></i></span><span class="sh-ql">More</span></button>`;
   return `<div class="sh-qg sh-mw">${main.map(n=>tile(n,0)).join('')}${rest.map(n=>tile(n,1)).join('')}${extra}${more}</div>`;
 }
 /* Quick Menu: satu tampilan Home untuk semua role (mengikuti Home Ustadz) */
@@ -4095,10 +4189,9 @@ function quickGrid(nav){
   const more=`<button type="button" class="sh-q sh-more${many?'':' sh-mo'}" onclick="this.closest('.sh-qg').classList.toggle('open')" aria-label="Menu lainnya"><span class="sh-qi"><i class="fa-solid fa-grip fi" aria-hidden="true"></i></span><span class="sh-ql">More</span></button>`;
   const ntN=ntAct().length+ntPending().length;
   const mt=(l,i,oc,b,bc)=>`<button type="button" class="sh-q sh-mo" onclick="${oc}" aria-label="${esc(l)}"><span class="sh-qi">${ico(i)}${b!==undefined?`<i class="sh-qb${bc?' '+bc:''}"${b?'':' hidden'}>${b>99?'99+':b}</i>`:''}</span><span class="sh-ql">${esc(l)}</span></button>`;
-  const mob=mt('Notifikasi','bell','ntOpen()',ntN,'sh-ntb');
   const ql=(l,i,k)=>qlUrl(k)?`<button type="button" class="sh-q" onclick="qlOpen('${k}')" aria-label="${esc(l)}"><span class="sh-qi">${ico(i)}</span><span class="sh-ql">${esc(l)}</span></button>`:'';
   const tail=ql('Slip Honor','slip','lsh')+ql('Perpus Digital','lib','lpd')+mt('About Me','me',"go('aboutme')").replace('sh-q sh-mo','sh-q sh-mo sh-me')+mt('Keluar','out',"logout()").replace('sh-q sh-mo','sh-q sh-mo sh-x sh-out');
-  return nav.length?`<div class="sh-qg">${mob}${shown.map(n=>tile(n,0)).join('')}${rest.map(n=>tile(n,1)).join('')}${tail}${more}</div>`:'';
+  return nav.length?`<div class="sh-qg">${shown.map(n=>tile(n,0)).join('')}${rest.map(n=>tile(n,1)).join('')}${tail}${more}</div>`:'';
 }
 /* Kartu saldo Home (gaya My BCA): nominal bisa disembunyikan, klik kartu -> Cashflow */
 let HSAL=null,HSALF=false,HSALV=(()=>{try{return localStorage.getItem('hsv')==='1';}catch(e){return false;}})();
@@ -4290,7 +4383,8 @@ function vDbd(){
 const ul=a=>a&&a.length?`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'-';
 const kv=(l,v)=>`<div class="kv"><b>${esc(l)}</b><div>${v}</div></div>`;
 const showV=(f,d)=>{const v=d[f.key];if(f.type==='poin')return ul(Array.isArray(v)?v:[]);if(v===undefined||v===null||v==='')return'-';return esc(f.key==='persen'?v+'%':v);};
-const rolePick=sel=>`<label>Hak akses (boleh lebih dari satu)</label><div class="row" style="gap:6px 16px" onchange="wkTog()">${ROLE_PICK.map(r=>`<label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:500"><input type="checkbox" class="u-rs" value="${r}" ${sel.indexOf(r)>=0?'checked':''}>${esc(ROLE_L[r])}</label>`).join('')}</div>`;
+const rolePick=sel=>{const av=mrolesGet(),list=ROLE_PICK.filter(r=>av.indexOf(r)>=0||sel.indexOf(r)>=0);
+  return `<label>Hak akses (boleh lebih dari satu)</label><div class="row" style="gap:6px 16px" onchange="wkTog()">${list.map(r=>`<label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:500"><input type="checkbox" class="u-rs" value="${r}" ${sel.indexOf(r)>=0?'checked':''}>${esc(ROLE_L[r])}</label>`).join('')}</div>`;};
 const pickedRoles=()=>[...document.querySelectorAll('.u-rs:checked')].map(e=>e.value);
 const kelasUnik=()=>{const m={};SW.forEach(s=>{if(s.k)m[String(s.k).toLowerCase()]=s.k;});return Object.keys(m).map(l=>m[l]).sort((a,b)=>a.localeCompare(b,'id',{numeric:true}));};
 const wkField=sel=>`<div id="u-wk-w" style="display:${sel?'':'none'}"><label for="u-wk">Kelas binaan (wali kelas)</label><select id="u-wk" class="in"><option value="">— Pilih kelas —</option>${kelasUnik().map(k=>`<option ${k===sel?'selected':''}>${esc(k)}</option>`).join('')}</select></div>`;
@@ -4356,6 +4450,47 @@ const chip=(l,v)=>`<span class="tag">${l?l+': ':''}${v}</span>`;
   try{new MutationObserver(run).observe(document.body,{childList:true,subtree:true});}catch(e){}
   run();
 })();
+/* ===== Struktur Kepengurusan: CRUD susunan pengurus (juga tab Kepengurusan di Data master) ===== */
+function kpgRows(){return Array.isArray(KPG)?KPG:[];}
+function vKepengurusan(inMaster){
+  const L=kpgRows();
+  return `<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>${inMaster?'Kepengurusan':'Struktur Kepengurusan'}</h2><p class="mu">Susunan kepengurusan madrasah/pesantren: nama, jabatan, dan kontak.</p></div>${ibAdd("kpgEdit('')",'Tambah pengurus')}</div>`+
+  lwrap(L.map((x,i)=>lcard({t:esc(x.n||'-'),s:esc(x.j||'Tanpa jabatan'),c:[x.w?chip('WhatsApp',esc(x.w)):'',x.m?chip('Media sosial',esc(x.m)):''].filter(Boolean).join('')||'',a:ib('',`kpgEdit(${i})`,'edit','Ubah pengurus')+ib('del',`kpgHapus(${i})`,'trash','Hapus pengurus')})),'Belum ada data kepengurusan.');
+}
+function kpgEdit(i){
+  const x=typeof i==='number'&&kpgRows()[i]?kpgRows()[i]:{id:'',n:'',j:'',w:'',m:''};
+  modal(x.id?'Ubah pengurus':'Tambah pengurus',
+    `<label for="kg-n">Nama lengkap (dengan gelar)</label><input id="kg-n" class="in" maxlength="80" value="${esc(x.n)}" placeholder="Contoh: Muhammad Nur Pauzi, S.Pd.">`+
+    `<label for="kg-j">Jabatan</label><input id="kg-j" class="in" maxlength="80" value="${esc(x.j)}" placeholder="Contoh: Ketua Pelaksana">`+
+    `<label for="kg-w">No. WhatsApp (opsional)</label><input id="kg-w" class="in" maxlength="30" inputmode="tel" value="${esc(x.w)}" placeholder="Contoh: 0812-3456-7890">`+
+    `<label for="kg-m">Media sosial (opsional)</label><input id="kg-m" class="in" maxlength="120" value="${esc(x.m)}" placeholder="Instagram / YouTube / dll.">`,
+    [CANCEL,{t:'Simpan',c:'pri',f:()=>{
+      const n=$('kg-n').value.trim(),j=$('kg-j').value.trim();
+      if(!n)return toast('Nama wajib diisi','er');
+      const L=kpgRows().slice();
+      const it={id:x.id||('K'+Date.now().toString(36)+String(L.length)),n,j,w:$('kg-w').value.trim(),m:$('kg-m').value.trim()};
+      const p=L.findIndex(a=>a.id===x.id);
+      if(x.id&&p>=0)L[p]=it;else L.push(it);
+      closeM();run('kpgSave',{items:L},'Kepengurusan disimpan');
+    }}]);
+}
+function kpgHapus(i){
+  const x=kpgRows()[i];if(!x)return;
+  confirmM('Hapus pengurus',(x.n||'Pengurus')+' akan dihapus dari struktur kepengurusan.',()=>{
+    run('kpgSave',{items:kpgRows().filter((a,p)=>p!==i)},'Pengurus dihapus');
+  });
+}
+/* ===== Data master: tab Daftar kelas (kelas pada periode berjalan: materi, pengampu, jumlah santri) ===== */
+function aKelasTab(){
+  if(!PAD)return'<div class="card mu">Data periode belum dimuat.</div>';
+  const akt=PAD.list.find(x=>x.status==='AKTIF')||PAD.list.find(x=>x.status!=='ARSIP')||null;
+  if(!akt)return`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Daftar kelas</h2></div></div><div class="card"><div class="note">Belum ada periode aktif. Buat periode di tab <b>Daftar periode</b> terlebih dahulu.</div></div>`;
+  const nama=new Set(SW.map(s=>s.k).filter(Boolean));akt.kelas.forEach(k=>nama.add(k.k));
+  const kelas=Array.from(nama).sort((a,b)=>a.localeCompare(b,'id',{numeric:true}));
+  return `<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Daftar kelas</h2><p class="mu">Kelas pada periode <b>${esc(akt.nama)}</b> (${esc(akt.status)}).</p></div>${ibAdd("paBuka('"+esc(akt.id)+"')",'Atur kelas, materi &amp; pengampu')}</div>`+
+  lwrap(kelas.map(k=>{const jml=SW.filter(x=>x.k===k).length,o=akt.kelas.find(a=>a.k===k)||{};
+    return lcard({t:'Kelas '+esc(k),s:'Jumlah santri: '+jml,c:[o.materi?chip('Materi',esc(o.materi)):'',o.u?chip('Pengampu',esc(gname(o.u))):''].filter(Boolean).join('')||'<span class="mu">Materi &amp; pengampu belum diatur.</span>',a:ib('',"paBuka('"+esc(akt.id)+"')",'edit','Atur kelas')});}),'Belum ada kelas.');
+}
 function aUser(){
   const nGP=G.filter(g=>hasR(g,'USTADZ')||hasR(g,'PIMPINAN')).length;
   return`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Master user</h2><div class="row"><button class="btn ghost" onclick="impM()">Impor daftar ustadz</button>${ibAdd("uModal()",'Tambah user')}</div></div>`+
@@ -5216,6 +5351,7 @@ function appBack(){
   if(document.body.classList.contains('mbn-open')){mbnMore(false);return true;}
   if(document.body.classList.contains('sb-open')){closeSb();return true;}
   const r=S.user.r,key=r==='USTADZ'?S.view:S.tab;
+  if(key==='absmapel'&&S.ast==='rekap'&&S.akc){absKelasBack();return true;}
   if(key==='absmapel'&&S.ami&&S.ak){absBack();return true;}
   if(key==='rklap'||(key==='dbd'&&homeRk())){
     if(S.dt==='ak'&&S.akc){absKelasBack();return true;}
@@ -5310,7 +5446,7 @@ if('serviceWorker' in navigator){fetch('/sw.js',{method:'HEAD'}).then(function(r
 .pf-i:focus-visible{outline:2px solid var(--pr);outline-offset:3px;border-radius:10px}
 @media(prefers-reduced-motion:reduce){.pf-col i{transition:none}}
 /* header kanan: ikon dihilangkan (akses pindah ke sidebar) */
-#nusul,#nbell,#ninbox,#nakun,#nout{display:none!important}
+#tbtn,#nusul,#ninbox,#nout{display:none!important}
 #sbft{flex:none;display:flex;flex-direction:column;gap:4px;padding:8px 12px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--sbln,var(--bd))}
 #sbft .nv.out{color:var(--er)}
 .sh-nw .sh-hl-y{cursor:default;gap:4px;padding:12px 14px}
@@ -5819,8 +5955,8 @@ body:not(.has-sb)::before{content:"";position:fixed;inset:0;z-index:-1;pointer-e
 <style id="glass-ui">
 /* ===== Glassmorphism: header, Card ATM, diagram pemasukan/pengeluaran, Progress Graph ===== */
 .hero{background:linear-gradient(135deg,color-mix(in srgb,var(--pr) 88%,transparent) 0%,color-mix(in srgb,var(--pr) 68%,transparent) 55%,color-mix(in srgb,var(--pr) 50%,transparent) 100%);
-  border:1px solid rgba(255,255,255,.38);box-shadow:0 18px 44px -20px var(--pr-sh),inset 0 1px 0 rgba(255,255,255,.4);
-  -webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3)}
+  border:1px solid rgba(255,255,255,.38);box-shadow:0 18px 44px -20px var(--pr-sh),inset 0 1px 0 rgba(255,255,255,.4)}
+/* header tanpa efek kaca/blur: backdrop di belakang header tampil sama dengan canvas di bawahnya */
 .atm-card{background:linear-gradient(135deg,color-mix(in srgb,var(--atm-from) 92%,transparent) 0%,color-mix(in srgb,var(--atm-mid) 82%,transparent) 48%,color-mix(in srgb,var(--atm-to) 72%,transparent) 100%);
   border:1px solid rgba(255,255,255,.32);
   -webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4)}
@@ -6078,8 +6214,8 @@ label.tm-cu{display:inline-flex;align-items:center;gap:8px;margin:0;padding:3px 
 </style>
 <style id="backdrop-ui">
 /* ===== Backdrop / canvas aplikasi: lapisan gambar di bawah semua konten ===== */
-#appbg{position:fixed;inset:0;z-index:-1;pointer-events:none;background-repeat:repeat;background-position:center;background-attachment:fixed}
-#appbg::after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--tint,#F8FAFC) 58%,transparent)}
+#appbg{position:fixed;inset:0;z-index:-1;pointer-events:none;background-repeat:repeat;background-position:center;background-attachment:fixed;opacity:var(--bdcl,.5)}
+#appbg::after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--tint,#F8FAFC) 12%,transparent)}
 /* Pilihan backdrop di kartu Tampilan & Warna */
 .tm-bds{display:flex;flex-wrap:wrap;gap:10px}
 .tm-bd{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border-radius:14px;border:1px solid var(--bd);background:var(--card);cursor:pointer;font:inherit;font-size:.74rem;font-weight:600;color:var(--tx);min-width:86px;transition:border-color .15s,box-shadow .15s,transform .15s}
