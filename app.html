@@ -22,10 +22,14 @@
 (function(){
 'use strict';
 var KEY='er-tema-ui',
-    DEF={accent:'#16A34A',tint:'#F8FAFC',glass:'soft'},
+    DEF={accent:'#16A34A',tint:'#F8FAFC',glass:'soft',kontras:50,bd:''},
     ACC=[['#16A34A','Hijau Emerald'],['#2563EB','Biru Ocean'],['#0D9488','Teal'],['#EA580C','Oranye'],['#7C3AED','Ungu']],
     TINT=[['#FFFFFF','Putih Bersih'],['#F8FAFC','Abu-abu Lembut'],['#FAF8F5','Krem Hangat'],['#F0FDF4','Hijau Mint Tipis']],
     GL=[['soft','Transparan Lembut','Blur tinggi, transparansi ringan'],['solid','Solid / Kontras Tinggi','Lebih pekat, teks lebih mudah dibaca']],
+    /* backdrop / canvas aplikasi: '' & polos = tanpa gambar, sisanya pola bawaan, img = gambar unggahan sendiri */
+    BD=['','polos','doodle','islami','geometri','daun','img'],
+    BD_N={'':'Polos','polos':'Polos','doodle':'Doodle','islami':'Islami','geometri':'Geometris','daun':'Daun','img':'Gambar sendiri'},
+    BD_IMG_MAX=300000,   /* batas panjang data URL gambar backdrop (harus cocok dengan TEMA_BD_MAX di server) */
     HX=/^#[0-9a-f]{6}$/i;
 
 /* ---------- warna ---------- */
@@ -40,6 +44,8 @@ function cr(a,b){var x=lum(a),y=lum(b),hi=Math.max(x,y),lo=Math.min(x,y);return(
 function onCol(h){return cr(h,'#ffffff')>=3?'#ffffff':'#111827';}
 
 /* ---------- penyimpanan ---------- */
+/* kontras card kaca: bilangan bulat 0-100, selain itu null */
+function kok(v){if(v===''||v===null||v===undefined||typeof v==='boolean')return null;var n=Number(v);return(isFinite(n)&&n>=0&&n<=100&&n===Math.round(n))?n:null;}
 function load(){
   var o={};
   try{
@@ -48,6 +54,8 @@ function load(){
       if(HX.test(j.accent||''))o.accent=String(j.accent).toUpperCase();
       if(HX.test(j.tint||''))o.tint=String(j.tint).toUpperCase();
       if(j.glass==='soft'||j.glass==='solid')o.glass=j.glass;
+      if(kok(j.kontras)!==null)o.kontras=kok(j.kontras);
+      if(BD.indexOf(j.bd)>=0)o.bd=String(j.bd);
     }
   }catch(e){}
   return o;
@@ -67,6 +75,8 @@ function cfgTema(){
     if(HX.test(CFG.ta||''))o.accent=String(CFG.ta).toUpperCase();
     if(HX.test(CFG.tt||''))o.tint=String(CFG.tt).toUpperCase();
     if(CFG.tg==='soft'||CFG.tg==='solid')o.glass=CFG.tg;
+    if(kok(CFG.kt)!==null)o.kontras=kok(CFG.kt);
+    if(BD.indexOf(CFG.bd||'')>=0)o.bd=String(CFG.bd||'');
     return Object.keys(o).length?o:null;
   }catch(e){return null;}
 }
@@ -77,13 +87,15 @@ function cfgAcc(){
 }
 function get(){
   var L=LAST||{},c=cfgTema()||{},s=load();
-  return{accent:L.accent||c.accent||s.accent||cfgAcc()||DEF.accent,tint:L.tint||c.tint||s.tint||DEF.tint,glass:L.glass||c.glass||s.glass||DEF.glass};
+  var kt=[L.kontras,c.kontras,s.kontras].filter(function(x){return typeof x==='number';})[0];
+  return{accent:L.accent||c.accent||s.accent||cfgAcc()||DEF.accent,tint:L.tint||c.tint||s.tint||DEF.tint,glass:L.glass||c.glass||s.glass||DEF.glass,kontras:typeof kt==='number'?kt:DEF.kontras,bd:L.bd!==undefined?L.bd:(c.bd!==undefined?c.bd:(s.bd!==undefined?s.bd:DEF.bd))};
 }
 
 /* ---------- variabel tema ---------- */
 function vars(e){
   var A=e.accent,T=e.tint,v={},on=onCol(A),Tw=mix(T,'#ffffff',.55),Tb=mix(T,'#ffffff',.7);
   /* warna utama */
+  v['--gx']=(e.kontras/100).toFixed(2); /* kontras & bayangan card kaca */
   v['--pr']=A;v['--pr2']=shade(A,.78);
   v['--grad']='linear-gradient(135deg,'+shade(A,1.15)+' 0%,'+A+' 55%,'+shade(A,.55)+' 100%)';
   v['--pr-rgb']=rgb(A).join(',');
@@ -124,7 +136,77 @@ function apply(){
   for(var k in v)s.setProperty(k,v[k]);
   r.setAttribute('data-glass',e.glass);
   try{var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',e.accent);}catch(x){}
+  bdApply(e.bd);
   return e;
+}
+
+/* ---------- backdrop / canvas aplikasi ----------
+   Polos: tanpa gambar. Pola bawaan: gambar doodle seperti chat WhatsApp/Telegram, dibuat sebagai
+   SVG data-URI berwarna mengikuti warna utama (tipis, agar teks tetap mudah dibaca).
+   Gambar sendiri: data URL di CFG.bdimg (tersimpan di server, dipecah per potong kecil). */
+function bdImgCfg(){
+  try{if(typeof CFG!=='undefined'&&CFG&&/^data:image\/(png|jpeg);base64,/.test(CFG.bdimg||''))return CFG.bdimg;}catch(x){}
+  return '';
+}
+function bdSvg(mode){
+  var A=get().accent,c=rgba(A,.14),c2=rgba(A,.22),f=rgba(A,.10);
+  var W='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360">';
+  var g=function(inner){return '<g fill="none" stroke="'+c+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'+inner+'</g>';};
+  var gf=function(inner){return '<g fill="'+f+'" stroke="none">'+inner+'</g>';};
+  var P={
+    /* pola doodle ala WhatsApp/Telegram: hati, bintang, lingkaran, garis bergelombang */
+    doodle:g('<path d="M40 56c-7-9-22-5-22 7 0 9 12 16 22 24 10-8 22-15 22-24 0-12-15-16-22-7z"/>'+
+      '<path d="M120 28l6 13 14 2-10 9 3 14-13-7-13 7 3-14-10-9 14-2z"/><circle cx="300" cy="64" r="15"/>'+
+      '<path d="M212 44q10-18 20 0t20 0"/><path d="M60 150h22M71 139v22"/><rect x="150" y="122" width="26" height="26" rx="7" transform="rotate(14 163 135)"/>'+
+      '<path d="M256 142a13 13 0 1 0 13-14"/><path d="M36 252q15-11 30 0t30 0"/><path d="M148 222c0-11 9-15 9-26m0 34v1"/>'+
+      '<path d="M238 258l9-17 9 17-9 9z"/><path d="M96 322l11-8 11 8-11 9z"/><circle cx="204" cy="326" r="6"/>'+
+      '<path d="M300 296l5 11 12 2-9 8 3 12-11-6-11 6 3-12-9-8 12-2z"/>')+
+      gf('<circle cx="28" cy="200" r="4"/><circle cx="188" cy="66" r="4"/><circle cx="332" cy="170" r="4"/><circle cx="120" cy="300" r="4"/><circle cx="268" cy="330" r="4"/>'),
+    /* pola islami: kubah masjid, bulan sabit, bintang, lentera, ketupat */
+    islami:g('<path d="M52 100c0-26 20-32 26-48 6 16 26 22 26 48v8H52z"/><path d="M46 116h64"/><path d="M78 52v-8"/>'+
+      '<path d="M262 44a22 22 0 1 0 16 37 17 17 0 1 1-16-37z"/><path d="M232 132l6-14 6 14-6 8z"/>'+
+      '<path d="M300 150h14l-11 9 4 13-11-8-11 8 4-13-11-9z"/><path d="M128 170h34v44h-34z"/><path d="M128 178h34M128 186h34M128 194h34"/><path d="M136 170v44M152 170v44"/>'+
+      '<path d="M236 226c0-24 18-30 24-44 6 14 24 20 24 44v6h-48z"/><path d="M262 182v-8"/><path d="M40 280h40"/><path d="M60 262v18"/>'+
+      '<path d="M150 300a15 15 0 1 0 30 0 15 15 0 1 0-30 0"/><path d="M165 285v-12"/><path d="M158 285h14"/>'+
+      '<path d="M316 268l8-16 8 16-8 10z"/><path d="M108 42a13 13 0 1 1-13 16 10 10 0 1 0 13-16z"/>'),
+    /* pola geometris: segitiga, titik, kotak miring, lengkung */
+    geometri:g('<path d="M70 36l28 48H42z"/><rect x="180" y="40" width="34" height="34" rx="6" transform="rotate(18 197 57)"/>'+
+      '<path d="M300 40q22 18 0 36"/><path d="M40 150q18-14 36 0"/><path d="M110 132h40M110 144h40M110 156h26"/>'+
+      '<path d="M238 150l16 28h-32z"/><path d="M316 210h26v26h-26z"/><path d="M60 240a20 20 0 1 1 20 20"/>'+
+      '<path d="M150 250h36l-18 30z"/><path d="M262 286q14-12 28 0"/><path d="M120 322l14-26 14 26z"/>')+
+      gf('<circle cx="30" cy="60" r="4"/><circle cx="130" cy="60" r="4"/><circle cx="250" cy="110" r="4"/><circle cx="340" cy="120" r="4"/>'+
+      '<circle cx="30" cy="210" r="4"/><circle cx="210" cy="200" r="4"/><circle cx="330" cy="330" r="4"/><circle cx="60" cy="330" r="4"/><circle cx="210" cy="330" r="4"/>'),
+    /* pola daun: dedaunan & bunga sederhana */
+    daun:g('<path d="M50 40c30 8 46 30 46 60-30-8-46-30-46-60z"/><path d="M56 46c18 16 30 34 38 48"/>'+
+      '<path d="M170 60q-4-26 22-28 2 26-22 28z"/><path d="M196 90q26-2 28 22-26 2-28-22z"/><path d="M170 60q26 30 28 52"/>'+
+      '<path d="M300 70a18 18 0 1 1-9-33 14 14 0 1 0 9 33z"/><path d="M60 170q22-16 44 0"/>'+
+      '<path d="M150 180c0-16 12-22 12-36m0 44v1"/><path d="M240 180c20-10 40-6 52 8-20 10-40 6-52-8z"/><path d="M244 184c14-4 28-4 40 0"/>'+
+      '<path d="M60 280c24-6 38 6 40 24-24 6-38-6-40-24z"/><path d="M64 284c14 8 26 16 32 20"/>'+
+      '<path d="M170 300l8-18 8 18-8 10z"/><path d="M292 286h30M307 271v30"/>')
+  };
+  return 'data:image/svg+xml,'+encodeURIComponent(W+(P[mode]||'')+'</svg>');
+}
+function bdLayer(){
+  var el=document.getElementById('appbg');
+  if(!el&&document.body){el=document.createElement('div');el.id='appbg';el.setAttribute('aria-hidden','true');document.body.insertBefore(el,document.body.firstChild);}
+  return el;
+}
+function bdApply(mode){
+  if(!document.body){setTimeout(function(){bdApply(mode);},60);return;}
+  var el=bdLayer(),img='';
+  mode=BD.indexOf(mode)>=0?mode:'';
+  if(mode==='img')img=bdImgCfg();
+  else if(mode&&mode!=='polos')img=bdSvg(mode);
+  if(!el)return;
+  if(img){
+    el.style.backgroundImage='url("'+img.replace(/"/g,'%22')+'")';
+    el.style.backgroundSize=mode==='img'?'cover':'360px 360px';
+    el.style.backgroundPosition='center';
+    el.style.backgroundRepeat=mode==='img'?'no-repeat':'repeat';
+    el.style.backgroundAttachment='fixed';
+  }else{
+    el.style.backgroundImage='none';
+  }
 }
 
 /* ---------- simpan ke server: tema berlaku untuk semua perangkat ---------- */
@@ -139,7 +221,8 @@ function stSet(txt,cls){
    agar kunci yang belum dipilih tidak menimpa nilai yang sudah tersimpan di server */
 function picks(){
   var c=cfgTema()||{},s=load();
-  return{accent:s.accent||c.accent||'',tint:s.tint||c.tint||'',glass:s.glass||c.glass||''};
+  var kk=typeof s.kontras==='number'?s.kontras:(typeof c.kontras==='number'?c.kontras:'');
+  return{accent:s.accent||c.accent||'',tint:s.tint||c.tint||'',glass:s.glass||c.glass||'',kontras:kk,bd:(s.bd!==undefined?s.bd:(c.bd!==undefined?c.bd:''))};
 }
 function push(payload){
   var can=false;
@@ -151,9 +234,10 @@ function push(payload){
   var prev=null;
   try{
     if(typeof CFG!=='undefined'&&CFG){
-      prev={ta:CFG.ta||'',tt:CFG.tt||'',tg:CFG.tg||''};
+      prev={ta:CFG.ta||'',tt:CFG.tt||'',tg:CFG.tg||'',kt:CFG.kt||'',bd:CFG.bd||''};
       var p=payload||{};
-      CFG.ta=p.accent||'';CFG.tt=p.tint||'';CFG.tg=p.glass||'';
+      CFG.ta=p.accent||'';CFG.tt=p.tint||'';CFG.tg=p.glass||'';CFG.kt=(p.kontras===undefined||p.kontras==='')?'':String(p.kontras);
+      CFG.bd=p.bd!==undefined?p.bd:'';
       try{localStorage.setItem('er-cfg',JSON.stringify(CFG));}catch(x){}
       apply();sync();
     }
@@ -163,7 +247,7 @@ function push(payload){
     rpc('saveTema',{tema:payload||{}}).then(function(){
       stSet('Tersimpan di server','ok');
     }).catch(function(err){
-      try{if(prev&&typeof CFG!=='undefined'&&CFG){CFG.ta=prev.ta;CFG.tt=prev.tt;CFG.tg=prev.tg;apply();sync();}}catch(x){}
+      try{if(prev&&typeof CFG!=='undefined'&&CFG){CFG.ta=prev.ta;CFG.tt=prev.tt;CFG.tg=prev.tg;CFG.kt=prev.kt;CFG.bd=prev.bd;apply();sync();}}catch(x){}
       stSet('Gagal menyimpan','er');
       try{toast((err&&err.message)||'Gagal menyimpan tema ke server','er');}catch(x){}
     });
@@ -175,6 +259,8 @@ function pick(k,val){
   var s=load();
   if(k==='accent'||k==='tint'){if(!HX.test(val||''))return;s[k]=String(val).toUpperCase();}
   else if(k==='glass'){if(val!=='soft'&&val!=='solid')return;s.glass=val;}
+  else if(k==='kontras'){var kv=kok(val);if(kv===null)return;s.kontras=kv;}
+  else if(k==='bd'){if(BD.indexOf(val)<0)return;s.bd=val;}
   else return;
   save(s);
   LAST=LAST||{};LAST[k]=s[k];
@@ -183,8 +269,63 @@ function pick(k,val){
 }
 function reset(){
   save(null);LAST=null;apply();sync();
-  push(null); /* hapus tema di server: semua perangkat kembali ke warna "Logo & warna"/bawaan */
+  push(null); /* hapus tema di server: semua perangkat kembali ke warna "Logo & warna"/bawaan (termasuk backdrop kembali polos) */
   try{toast('Tampilan dikembalikan ke default di semua perangkat','ok');}catch(e){}
+}
+
+/* ---------- gambar backdrop kustom: diperkecil lalu disimpan ke server (semua perangkat) ---------- */
+function bdShrink(f){
+  return new Promise(function(ok,no){
+    var done=function(d){ok(d);},fail=function(e){no(e||new Error('Gambar tidak dapat dibaca'));};
+    var fr=new FileReader();
+    fr.onerror=fail;
+    fr.onload=function(){
+      var im=new Image();
+      im.onerror=fail;
+      im.onload=function(){
+        var s=Math.min(1,1400/Math.max(im.width,im.height)),w=Math.max(1,Math.round(im.width*s)),h=Math.max(1,Math.round(im.height*s));
+        var c=document.createElement('canvas');c.width=w;c.height=h;
+        var x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);
+        var q=.72,d='';
+        var pack=function(){d=c.toDataURL('image/jpeg',q);if(d.length>BD_IMG_MAX&&q>.4){q-=.15;pack();}else done(d);};
+        pack();
+      };
+      im.src=fr.result;
+    };
+    fr.readAsDataURL(f);
+  });
+}
+function bdPilih(inp){
+  var f=inp.files&&inp.files[0];inp.value='';
+  if(!f)return;
+  if(!/^image\//.test(f.type))return toast('Pilih file gambar (JPG/PNG/WebP)','er');
+  if(f.size>15*1024*1024)return toast('Ukuran file terlalu besar','er');
+  stSet('Memproses gambar\u2026');
+  bdShrink(f).then(function(d){
+    if(typeof CFG==='undefined'||!CFG)throw new Error('Pengaturan belum dimuat');
+    CFG.bdimg=d;
+    try{localStorage.setItem('er-cfg',JSON.stringify(CFG));}catch(x){}
+    bdApply(get().bd);
+    stSet('Menyimpan gambar ke server\u2026');
+    return rpc('saveTema',{tema:{bdimg:d}}).then(function(){
+      stSet('Gambar backdrop tersimpan','ok');
+      sync();
+      try{if(typeof render==='function')render(true);}catch(x){}
+      try{toast('Gambar backdrop tersimpan. Pilih "Gambar sendiri" untuk memakainya.','ok');}catch(x){}
+    });
+  }).catch(function(err){
+    stSet('Gagal memproses gambar','er');
+    try{toast((err&&err.message)||'Gagal memproses gambar backdrop','er');}catch(x){}
+  });
+}
+function bdHapus(){
+  if(typeof CFG==='undefined'||!CFG)return;
+  CFG.bdimg='';
+  try{localStorage.setItem('er-cfg',JSON.stringify(CFG));}catch(x){}
+  bdApply(get().bd);
+  stSet('Menghapus gambar di server\u2026');
+  rpc('saveTema',{tema:{bdimg:''}}).then(function(){stSet('Gambar backdrop dihapus','ok');sync();try{if(typeof render==='function')render(true);}catch(x){}})
+    .catch(function(err){stSet('Gagal menghapus','er');try{toast((err&&err.message)||'Gagal menghapus gambar backdrop','er');}catch(x){}});
 }
 
 /* ---------- kartu di halaman Pengaturan ---------- */
@@ -220,6 +361,21 @@ function card(){
   });
   h+='</div>';
 
+  /* backdrop / canvas aplikasi: polos, pola bergambar (ala WhatsApp/Telegram), atau gambar unggahan sendiri */
+  var img=bdImgCfg();
+  h+='<div class="tm-h" id="tm-hbd">Backdrop aplikasi (latar / canvas)</div>'+
+    '<p class="mu" style="margin:0 0 8px;font-size:.8rem">Pilih latar polos, pola bergambar (seperti chat WhatsApp/Telegram), atau gambar sendiri &mdash; biasanya logo atau foto. Tersimpan di server untuk semua perangkat.</p>'+
+    '<div class="tm-bds" role="group" aria-labelledby="tm-hbd">';
+  [['',''],['doodle','doodle'],['islami','islami'],['geometri','geometri'],['daun','daun']].forEach(function(b){
+    var on=e.bd===b[0];
+    h+='<button type="button" class="tm-bd'+(on?' on':'')+'" data-v="'+b[0]+'" aria-pressed="'+on+'" onclick="ErTheme.pick(\'bd\',\''+b[0]+'\')"><span class="tm-bdp"'+(b[1]?' style="background-image:url(&quot;'+bdSvg(b[1]).replace(/"/g,'%22')+'&quot;)"':'')+'></span><span>'+esc(BD_N[b[0]])+'</span></button>';
+  });
+  h+='<button type="button" class="tm-bd tm-bd-c'+(e.bd==='img'?' on':'')+'" data-v="img" aria-pressed="'+(e.bd==='img')+'" onclick="ErTheme.pick(\'bd\',\'img\')"><span class="tm-bdp">'+(img?'<img src="'+esc(img)+'" alt="">':'<i class="fa-solid fa-image" aria-hidden="true"></i>')+'</span><span>Gambar sendiri</span></button>'+
+    '</div>'+
+    '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><label class="btn ghost sm" style="cursor:pointer">Unggah gambar backdrop<input type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="ErTheme.bdPilih(this)"></label>'+
+    (img?'<button type="button" class="btn ghost sm" onclick="ErTheme.bdHapus()">Hapus gambar</button>':'')+
+    '<span class="mu" style="font-size:.76rem">Disarankan gambar lembut/terang; otomatis diperkecil. JPG/PNG/WebP.</span></div>';
+
   h+='<div class="tm-h">Pratinjau</div><div class="tm-pv" aria-hidden="true"><i class="tm-b1"></i><i class="tm-b2"></i>'+
     '<div class="tm-pvc"><b>Contoh popup</b><div class="mu" style="margin:2px 0 10px">Teks di atas kaca tetap mudah dibaca.</div>'+
     '<input class="in" tabindex="-1" placeholder="Contoh isian formulir" readonly>'+
@@ -231,6 +387,7 @@ function sync(){
   qa('.tm-sw').forEach(function(b){var on=b.getAttribute('data-v')===A;if(on)pre=true;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});
   qa('.tm-tn').forEach(function(b){var on=b.getAttribute('data-v')===T;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});
   qa('.tm-gs').forEach(function(b){var on=b.getAttribute('data-v')===e.glass;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});
+  qa('.tm-bd').forEach(function(b){var on=b.getAttribute('data-v')===e.bd;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});
   var cu=document.getElementById('tm-cust');
   if(cu){
     if(document.activeElement!==cu&&cu.value.toLowerCase()!==A.toLowerCase())cu.value=A.toLowerCase();
@@ -240,7 +397,7 @@ function sync(){
   var ht=document.getElementById('tm-hint');if(ht)ht.hidden=!(cr(A,'#ffffff')<3);
 }
 
-window.ErTheme={pick:pick,reset:reset,apply:apply,sync:sync,card:card,get:get,onColor:onCol,contrast:cr};
+window.ErTheme={pick:pick,reset:reset,apply:apply,sync:sync,card:card,get:get,onColor:onCol,contrast:cr,bdPilih:bdPilih,bdHapus:bdHapus};
 apply();
 /* sinkron antar tab / jendela */
 window.addEventListener('storage',function(ev){if(ev.key===KEY||ev.key==='er-cfg'){apply();sync();}});
@@ -1311,8 +1468,8 @@ function tabsFor(r){
   if(r==='ADMIN'||r==='KURIKULUM'||r==='PIMPINAN')o.push({k:'absmapel',l:'Absen santri',i:'checksq',g:ABS});
   if(r==='ADMIN'||r==='KURIKULUM'||r==='PIMPINAN')o.push({k:'nilai',l:'Nilai santri',i:'edit',g:NIL});
   if(r==='ADMIN'||r==='KURIKULUM'||r==='TU')o.push({k:'nilaimgr',l:'Kelola penilaian',i:'list',g:NIL});
-  if(r==='ADMIN'||r==='KURIKULUM')o.push({k:'periode',l:'Kelas & periode',i:'cal',g:NIL});
-  if(r==='ADMIN'||r==='BENDAHARA'||r==='PIMPINAN')o.push({k:'infaq',l:'Infaq',i:'users',g:'Bendahara'},{k:'kas',l:'Cashflow',i:'list',g:'Bendahara'});
+  if(r==='ADMIN'||r==='KURIKULUM')o.push({k:'periode',l:'Kelas',i:'cal',g:NIL});
+  if(r==='ADMIN'||r==='BENDAHARA'||r==='PIMPINAN')o.push({k:'infaq',l:'Infaq',i:'users',g:'Bendahara'},{k:'kas',l:'Cashflow',i:'list',g:'Bendahara'},{k:'inventaris',l:'Inventaris',i:'box',g:'Bendahara'});
   else if(r!=='USTADZ'&&r!=='WALIMURID')o.push({k:'kas',l:'Cashflow',i:'list',g:'Keuangan'});
   if(r==='ADMIN')o.push({k:'hariefektif',l:'Hari efektif',i:'cal',g:SET});
   if(r==='KURIKULUM')o.push({k:'pengkur',l:'Pengaturan',i:'gear',g:SET});
@@ -1397,7 +1554,8 @@ const ICO={
   power:'fa-power-off',
   gear:'fa-gear',
   wallet:'fa-wallet',
-  chevr:'fa-chevron-right'
+  chevr:'fa-chevron-right',
+  idcard:'fa-id-card'
 };
 function togPw(){
   const i=$('p'),b=$('pwb');if(!i||!b)return;
@@ -1442,7 +1600,7 @@ function navItems(){
   return tabsFor(u.r).map(t=>Object.assign({on:S.tab===t.k},t));
 }
 const inisial=n=>String(n||'').trim().split(/\s+/).slice(0,2).map(w=>(w[0]||'').toUpperCase()).join('')||'?';
-let CFG={nama:'MurottilQu',tag:'Sistem Administrasi Madrasah Murottil Quran',sek:'Pondok Pesantren Manbaul Huda Sidaraja',logo:'',q:[],wr:'',ws:'',wm:'0',ru:'1',lsh:'',lpd:''},NT=[],NTA=[],CGD=null;
+let CFG={nama:'MurottilQu',tag:'Sistem Administrasi Madrasah Murottil Quran',sek:'Pondok Pesantren Manbaul Huda Sidaraja',logo:'',q:[],wr:'',ws:'',wm:'0',ru:'1',lsh:'',lpd:'',bd:'',bdimg:''},NT=[],NTA=[],CGD=null;
 function brandHtml(n){
   n=String(n||'');
   const m=/^(.*[a-z])([A-Z][a-z]*)$/.exec(n);
@@ -1541,7 +1699,8 @@ function cfgLogo(inp){
       const c=document.createElement('canvas');c.width=w;c.height=h;
       const x=c.getContext('2d');x.drawImage(im,0,0,w,h);
       let data=c.toDataURL('image/png');
-      if(data.length>110000){x.globalCompositeOperation='destination-over';x.fillStyle='#fff';x.fillRect(0,0,w,h);data=c.toDataURL('image/jpeg',.85);}
+      for(let m2=192;data.length>110000&&m2>=96;m2-=48){const s2=Math.min(1,m2/Math.max(im.width,im.height)),w2=Math.max(1,Math.round(im.width*s2)),h2=Math.max(1,Math.round(im.height*s2));c.width=w2;c.height=h2;x.drawImage(im,0,0,w2,h2);data=c.toDataURL('image/png');}
+      if(data.length>110000){x.globalCompositeOperation='destination-over';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);data=c.toDataURL('image/jpeg',.85);}
       if(data.length>120000)return toast('Logo terlalu besar setelah diproses, gunakan gambar yang lebih sederhana','er');
       cfgIn('logo',data);
     };
@@ -1665,12 +1824,12 @@ const NAVK={
   absen:'abs',jadwal:'abs',rekapabs:'abs',absmapel:'abs',
   soal:'mat',pengmateri:'mat',
   nilai:'nil',nilaimgr:'nil',
-  periode:'nil',infaq:'keu',kas:'keu',hariefektif:'set',pengaturan:'set',pengkur:'set',user:'set',santri:'set',kop:'set',log:'set'
+  periode:'nil',infaq:'keu',kas:'keu',inventaris:'keu',hariefektif:'set',pengaturan:'set',pengkur:'set',user:'set',santri:'set',kop:'set',log:'set'
 };
 let NVO=[],NVL='';
 function nvSave(){try{localStorage.setItem('er-nvo',JSON.stringify(NVO));}catch(_){}}
 function navPar(n){
-  if(n.k==='kas'&&S.user&&['ADMIN','BENDAHARA','PIMPINAN'].indexOf(S.user.r)<0)return '';
+  if((n.k==='kas'||n.k==='inventaris')&&S.user&&['ADMIN','BENDAHARA','PIMPINAN'].indexOf(S.user.r)<0)return '';
   if(S.user&&S.user.r==='WALIMURID')return '';
   if(S.user&&S.user.r==='USTADZ'){
     if(n.k==='dash')return '';
@@ -1771,7 +1930,7 @@ function switchRole(r){
   rpc('state').then(()=>{svEnd(true);render();}).catch(e=>{svEnd(false);toast(e.message,'er');render();});
 }
 function go(k){
-  HSALF=false;cancelPend();if(k!=='kop')KED=null;HED=null;PED=null;IFQK='';KASK='';
+  HSALF=false;cancelPend();if(k!=='kop')KED=null;HED=null;PED=null;IFR=null;KASK='';
     if(k==='soal'){SUL=null;SQS=null;}
   if(k==='rklap'||(k==='dbd'&&homeRk())){S.dt='';RAG=null;RAGB=false;AGR=null;AGRB=false;AKL=null;AKR=null;S.akc='';AKP=null;AKPB=false;AKSP=null;AKSPB=false;PRK=null;PRKB=false;SRK=null;SRKB=false;S.rkq='';S.rks='';}
   if(k==='absmapel'){AML=null;AMR=null;AMK=null;S.amd='';}
@@ -1831,7 +1990,7 @@ function gsCall(action,token,p){
   return fetch(API_URL,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:action,token:token||null,p:p||{}})})
     .then(res=>{if(!res.ok)throw new Error('Koneksi gagal ('+res.status+')');lpBump(70);return res.json();}).then(d=>{lpBump(90);return d;});
 }
-const SVW={};"paSave paAktifkan paDel paBulanSave heSave infaqAturSave infaqSave kasSave kasDel fotoSimpan paJenisSave paJenisDel savePA delPA soJenisSave soJenisDel soUSave soUDel soUGabung absMapelSave ubahAkun returnDraft setPeriode addPeriode deletePeriode saveJadwal saveAbsensi saveKop delKop setKopUtama saveCfg saveNt delNt saveUser resetUsername resetUsernameMassal resetSandiMassal resetSandi delUser importUstadz saveNilai saveJenisNilai saveMapel importMapel delMapel jadwalCfgSave jadwalMapelSave importSantri saveSantri delSantri delKelas".split(' ').forEach(x=>{SVW[x]=1;});
+const SVW={};"paSave paAktifkan paDel heSave infaqJenisSave infaqJenisDel infaqSave infaqEdit infaqDel nimMassal kasKatSave kasKatDel kasSave kasDel invSave invDel fotoSimpan paJenisSave paJenisDel savePA delPA soJenisSave soJenisDel soUSave soUDel soUGabung absMapelSave ubahAkun returnDraft setPeriode addPeriode deletePeriode saveJadwal saveAbsensi saveKop delKop setKopUtama saveCfg saveNt delNt saveUser resetUsername resetUsernameMassal resetSandiMassal resetSandi delUser importUstadz saveNilai saveJenisNilai saveMapel importMapel delMapel jadwalCfgSave jadwalMapelSave importSantri saveSantri delSantri delKelas".split(' ').forEach(x=>{SVW[x]=1;});
 const SVP={v:0,t:0,n:0,h:0};
 const svLabel=a=>a==='pindahRole'?'Beralih ke '+(ROLE_L[S.ar]||'role lain')+'\u2026':/^del|Del$|^deletePeriode$/.test(a)?'Menghapus data\u2026':/^import/.test(a)?'Mengimpor data\u2026':'Menyimpan data\u2026';
 function svEl(){
@@ -1924,7 +2083,7 @@ function needP(fn,args){
   pickKop(k=>{KOPUSE=k;try{fn.apply(null,args||[]);}finally{KOPUSE=null;}},pdfLabel(fn,args));
   return true;
 }
-const PDFLBL={expAbsen:'Unduh rekap absen ustadz',absKelasPdf:'Unduh absensi kelas',absRankPdf:'Unduh ranking antar kelas',absRankSantriPdf:'Unduh ranking antar santri',agrPdf:'Unduh ranking antar ustadz',absMapelPdf:'Unduh rekap absen santri',nilaiPdf:'Unduh daftar nilai',jdPdf:'Unduh jadwal kelas ini',jdAllPdf:'Unduh jadwal semua kelas',unduhKred:'Unduh lembar username & sandi',swPdf:'Unduh daftar santri'};
+const PDFLBL={expAbsen:'Unduh rekap absen ustadz',absKelasPdf:'Unduh absensi kelas',absRankPdf:'Unduh ranking antar kelas',absRankSantriPdf:'Unduh ranking antar santri',agrPdf:'Unduh ranking antar ustadz',absMapelPdf:'Unduh rekap absen santri',nilaiPdf:'Unduh daftar nilai',jdPdf:'Unduh jadwal kelas ini',jdAllPdf:'Unduh jadwal semua kelas',unduhKred:'Unduh lembar username & sandi',swPdf:'Unduh daftar santri',bioPdf:'Unduh biodata'};
 const pdfLabel=(fn,args)=>fn&&fn.name==='rkPdf'?((args&&args[0])==='pa'?'Unduh rekap perangkat ajar':'Unduh rekap soal'):(fn&&PDFLBL[fn.name])||'Unduh dokumen';
 function pickKop(cb,lbl){
   let sel='';try{sel=localStorage.getItem('er-kop')||'';}catch(_){}
@@ -2017,7 +2176,7 @@ function vLogin(){
     (mW?`<button type="button" class="lmt-b ${w?'on':''}" role="tab" aria-selected="${w?'true':'false'}" onclick="lmSet('wali')">Wali Murid</button>`:'')+
     `</div>`:'')+
     (w
-      ?`<form onsubmit="login(event)"><label for="ni">NISN anak</label><input id="ni" class="in" required inputmode="numeric" autocomplete="off" placeholder="Contoh: 0091234567"><button id="lb" class="btn pri w" style="margin-top:16px">Masuk sebagai Wali Murid</button></form>`
+      ?`<form onsubmit="login(event)"><label for="ni">NIM anak</label><input id="ni" class="in" required inputmode="numeric" autocomplete="off" placeholder="Contoh: 0091234567"><button id="lb" class="btn pri w" style="margin-top:16px">Masuk sebagai Wali Murid</button></form>`
       :`<form onsubmit="login(event)"><label for="u">Username</label><input id="u" class="in" required autocomplete="username" placeholder=""><label for="p">Kata sandi</label><div class="pw"><input id="p" type="password" class="in" required autocomplete="current-password"><button type="button" id="pwb" class="pwt" onclick="togPw()" aria-label="Tampilkan kata sandi" title="Tampilkan kata sandi">${ico('eye')}</button></div><button id="lb" class="btn pri w" style="margin-top:16px">Masuk</button></form>`)+
     `<button type="button" class="pwa-btn alt" onclick="installApp()"><i class="fa-solid fa-download fi" aria-hidden="true"></i>Install Aplikasi</button>`+
     `<p class="mu" style="margin-top:14px">@2026 All Rights Reserved | albustomipauzi</p></div>`;
@@ -2050,7 +2209,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){const q=document.qu
 function login(e){e.preventDefault();const b=$('lb');if(b)b.disabled=true;ld(1);
 const lw=document.createElement('div');lw.className='lring';lw.setAttribute('aria-hidden','true');const lcd=e.target&&e.target.closest?e.target.closest('.login'):null;if(lcd)lcd.appendChild(lw);
 const w=S.lm==='wali';
-gsCall('login',null,w?{mode:'wali',nisn:$('ni').value}:{u:$('u').value,p:$('p').value}).then(
+gsCall('login',null,w?{mode:'wali',nim:$('ni').value}:{u:$('u').value,p:$('p').value}).then(
 r=>{ld(-1);lw.remove();if(b)b.disabled=false;if(!r||!r.ok)return glAlert((r&&r.error)||'Gagal masuk. Periksa kembali data Anda.');
 TOKEN=r.data.token;apply(r.data.state);S.view=viewAwal(S.user.r);S.tab=tabAwal(S.user.r);tokSet(TOKEN);render();},
 x=>{ld(-1);lw.remove();if(b)b.disabled=false;glAlert((x&&x.message)||'Koneksi gagal');});}
@@ -2087,7 +2246,7 @@ function abData(u){
     const d=WD||{},sw=d.sw||{};
     const abs=(d.am||[]).concat(d.ak||[]).filter(x=>x&&String(x.t).slice(0,7)===bln);
     const hd=abs.filter(x=>String(x.st).toLowerCase()==='hadir').length;
-    add('Nama santri',esc(sw.n||'-'));add('Kelas',esc(sw.k||'-'));add('NISN',esc(sw.nisn||'-'));
+    add('Nama santri',esc(sw.n||'-'));add('Kelas',esc(sw.k||'-'));add('NIM',esc(sw.nim||'-'));
     add('Kehadiran bulan ini',abs.length?hd+' dari '+abs.length+' pertemuan ('+Math.round(hd/abs.length*100)+'%)':'<span class="mu">Belum ada data</span>');
     add('Semester aktif',esc(NS||'-'));
     return f;
@@ -2221,7 +2380,7 @@ const paCanUp=()=>S.user.r==='USTADZ'||S.user.r==='ADMIN';
 const suCanUp=()=>paCanUp()||S.user.r==='KURIKULUM';
 const upUstadzSel=(id,sel)=>`<label for="${id}">Atas nama ustadz *</label><select id="${id}" class="in"><option value="">— Pilih ustadz —</option>${G.filter(x=>hasR(x,'USTADZ')).map(x=>`<option value="${esc(x.id)}" ${sel===x.id?'selected':''}>${esc(x.n)}</option>`).join('')}</select>`;
 const screator=g=>S.user.r==='USTADZ'?'':(g===S.user.id?'Anda':gname(g));
-function msReset(){PRK=null;PRKB=false;SRK=null;SRKB=false;S.rkq='';S.rks='';PAL=null;SQL=null;PKL=null;PALB=false;SQLB=false;PKLB=false;PAF=[];PA_KEEP=[];PAF_BUSY=0;AMP=null;AMPB=false;AMPC=[];PJL=null;PJLB=false;PAJN=[];PJED='';SUL=null;SULB=false;SJL=null;SJLB=false;SUD='';SUF=[];SU_KEEP=[];SUF_BUSY=0;SJJED='';S.paq='';S.pae='';S.dt='';SQS=null;SQSB=false;S.pm='';S.pk='';S.pj='';S.pg='';S.sg='';S.fkp='';S.fks='';S.fjp='';S.fjs='';S.fmp='';S.fms='';S.fgp='';S.fgs='';S.fus='';S.xg='';S.fxm='';S.fku='';GCAT={pa:null,so:null};GCATB={pa:false,so:false};S.sm='';S.sk='';S.suq='';S.suj='';absReset();S.am='';S.ami='';S.ak='';S.at='isi';S.amd='';S.arm='';S.ae='';S.aet='isi';S.aed='';S.aerm='';S.akc='';S.akb='';JDML=null;JDG={};JDMLB=false;S.nt='';AKP=null;AKPB=false;AKPM='';AKSP=null;AKSPB=false;AKSPM='';AKSPK='';AN={};ANB='';ANE='';}
+function msReset(){PRK=null;PRKB=false;SRK=null;SRKB=false;attReset('kas');attReset('inv');S.rkq='';S.rks='';PAL=null;SQL=null;PKL=null;PALB=false;SQLB=false;PKLB=false;PAF=[];PA_KEEP=[];PAF_BUSY=0;AMP=null;AMPB=false;AMPC=[];PJL=null;PJLB=false;PAJN=[];PJED='';SUL=null;SULB=false;SJL=null;SJLB=false;SUD='';SUF=[];SU_KEEP=[];SUF_BUSY=0;SJJED='';S.paq='';S.pae='';S.dt='';SQS=null;SQSB=false;S.pm='';S.pk='';S.pj='';S.pg='';S.sg='';S.fkp='';S.fks='';S.fjp='';S.fjs='';S.fmp='';S.fms='';S.fgp='';S.fgs='';S.fus='';S.xg='';S.fxm='';S.fku='';GCAT={pa:null,so:null};GCATB={pa:false,so:false};S.sm='';S.sk='';S.suq='';S.suj='';absReset();S.am='';S.ami='';S.ak='';S.at='isi';S.amd='';S.arm='';S.ae='';S.aet='isi';S.aed='';S.aerm='';S.akc='';S.akb='';JDML=null;JDG={};JDMLB=false;S.nt='';AKP=null;AKPB=false;AKPM='';AKSP=null;AKSPB=false;AKSPM='';AKSPK='';AN={};ANB='';ANE='';}
 
 function ampLoad(){
   if(AMP||AMPB)return;
@@ -2346,7 +2505,7 @@ function ampuCards(view){
 }
 function ampuCardsInner(view){
   if(AMP===null||(view==='soal'&&SQS===null))return`<div class="card mu">${lbar('Memuat…')}</div>`;
-  if(!AMP.length)return`<div class="note">${S.user.r==='USTADZ'?'Belum ada materi kelas yang Anda ampu. Minta Admin mengatur kelas Anda di menu Kelas & periode.':'Belum ada materi. Atur dulu di menu Kelola penilaian (tab Mata pelajaran).'}</div>`;
+  if(!AMP.length)return`<div class="note">${S.user.r==='USTADZ'?'Belum ada materi kelas yang Anda ampu. Minta Admin mengatur kelas Anda di menu Kelas.':'Belum ada materi. Atur dulu di menu Kelola penilaian (tab Mata pelajaran).'}</div>`;
   AMPC=[];
   AMP.forEach(a=>(a.ks||[]).forEach(k=>AMPC.push({m:a.m,k})));
   if(!AMPC.length)return`<div class="note">Belum ada kelas santri. Tambahkan data kelas & santri terlebih dahulu di menu Pengaturan → Daftar santri.</div>`;
@@ -2634,7 +2793,7 @@ function absMapelCards(){
   }
   const combos=AMK.kartu||[];
   AMPC=[];combos.forEach(a=>(a.ks||[]).forEach(k=>AMPC.push({mi:a.mi,m:a.m,k})));
-  if(!AMPC.length)return head+day+`<div class="note">${S.user.r==='USTADZ'?'Belum ada kelas untuk Anda pada periode ini.':'Belum ada kelas. Atur di menu Kelas & periode.'}</div>`;
+  if(!AMPC.length)return head+day+`<div class="note">${S.user.r==='USTADZ'?'Belum ada kelas untuk Anda pada periode ini.':'Belum ada kelas. Atur di menu Kelas.'}</div>`;
   return head+day+`<div class="mcl">${AMPC.map(kartuBtn).join('')}</div>`;
 }
 function absGo(i){const c=AMPC[i];if(!c)return;S.ami=c.mi;S.am=c.m;S.ak=c.k;S.at='isi';render();}
@@ -3127,10 +3286,9 @@ function absKelasPdf(){
   toast('PDF rekap absensi kelas diunduh','ok');
 }
 /* ===== Hari efektif, infaq & cashflow ===== */
-let HE={hari:[1,2,3,4,5,6,7],libur:[],infaq:0,periode:'minggu'};
-let HED=null,IFQ=null,IFQK='',KAS=null,KASK='';
+let HE={hari:[1,2,3,4,5,6,7],libur:[],ij:[]};
+let HED=null,KAS=null,KASK='';
 const HR7=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Ahad'];
-const IFP={hari:'Harian',minggu:'Mingguan',bulan:'Bulanan'};
 const rpH=n=>(n<0?'-':'')+'Rp'+Math.abs(+n||0).toLocaleString('id-ID');
 const keuTulis=()=>S.user.r==='ADMIN'||S.user.r==='BENDAHARA';
 
@@ -3176,46 +3334,292 @@ function heSimpan(){
 
 /* Infaq */
 const ifKelas=()=>Array.from(new Set(SW.map(s=>s.k).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'id',{numeric:true}));
-function ifLoad(){
-  const k=S.ifk+'|'+S.ift+'|'+HE.periode+'|'+HE.infaq;IFQK=k;IFQ=null;
-  rpc('infaqLoad',{kelas:S.ifk,tanggal:S.ift}).then(r=>{if(IFQK===k){IFQ=r.info;render(true);}}).catch(e=>toast(e.message,'er'));
+const IFP={bulan:'Bulanan',semester:'Semesteran'};
+const ifJenis=p=>(HE.ij||[]).filter(j=>j.p===p);
+/* Waktu pembayaran: bulanan = nama bulan (12 bulan lalu s.d. 2 bulan ke depan), semesteran = Ganjil/Genap per tahun ajaran */
+function ifSemNow(){const d=new Date(),y=d.getFullYear(),m=d.getMonth()+1;return (m>=7?y:y-1)+'-'+((m>=7||m===1)?1:2);}
+function ifWaktu(p){
+  if(p==='semester'){
+    const ay=+ifSemNow().slice(0,4),o=[];
+    for(let y=ay-1;y<=ay+1;y++){o.push({v:y+'-1',l:'Semester Ganjil '+y+'/'+(y+1)});o.push({v:y+'-2',l:'Semester Genap '+y+'/'+(y+1)});}
+    return o;
+  }
+  const d=new Date(),o=[];
+  for(let i=-12;i<=2;i++){const x=new Date(d.getFullYear(),d.getMonth()+i,1),v=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');o.push({v,l:BLN[x.getMonth()]+' '+x.getFullYear()});}
+  return o;
 }
-function ifSet(w,v){if(!v)return;S[w]=v;IFQK='';render(true);}
-function ifPeriodeL(){
-  if(HE.periode==='hari')return tglL(S.ift);
-  if(HE.periode==='bulan')return bulanL(S.ift.slice(0,7));
-  const d=pd(IFQ?IFQ.kunci.slice(2):S.ift),e=new Date(d);e.setDate(e.getDate()+6);
-  return tglL(dstr(d))+' s.d. '+tglL(dstr(e));
+const ifWaktuDef=p=>p==='semester'?ifSemNow():YM();
+const ifOpt=(a,sel)=>a.map(o=>`<option value="${esc(o.v)}" ${o.v===sel?'selected':''}>${esc(o.l)}</option>`).join('');
+const ifJenisOpt=(p,sel)=>{const a=ifJenis(p);return a.length?ifOpt(a.map(j=>({v:j.id,l:j.n+' · '+rpH(j.v)})),sel):'<option value="">(belum ada jenis infaq)</option>';};
+/* pastikan pilihan popup tambah valid */
+function ifNorm(){
+  if(!IFP[S.ifp])S.ifp='bulan';
+  const js=ifJenis(S.ifp);
+  if(!js.some(j=>j.id===S.ifj))S.ifj=js[0]?js[0].id:'';
+  if(!ifWaktu(S.ifp).some(o=>o.v===S.ifw))S.ifw=ifWaktuDef(S.ifp);
+  const ks=ifKelas();if(ks.indexOf(S.ifk)<0)S.ifk=ks[0]||'';
+}
+const ifWaktuL=(p,w)=>{const o=ifWaktu(p).find(x=>x.v===w);return o?o.l:w;};
+
+/* ===== Halaman Infaq: kartu ringkasan + riwayat pembayaran infaq (bisa diubah & dihapus) ===== */
+let IFR=null,IFRB=false,IFRQ=0;
+function ifrLoad(){
+  IFRB=true;IFR=null;
+  rpc('infaqRiwayat',{}).then(r=>{IFRB=false;IFR=r.info||{rw:[],jn:{}};render(true);})
+    .catch(e=>{IFRB=false;IFR={err:e.message,rw:[],jn:{}};render(true);toast(e.message,'er');});
+}
+function ifrSet(w,v){S[w]=v||'';if(w==='ifrp'){S.ifrj='';S.ifrw='';}render(true);}
+function ifrCari(v){clearTimeout(IFRQ);IFRQ=setTimeout(()=>{S.ifrq=v;render(true);},300);}
+/* label waktu pembayaran dari kunci 'B:yyyy-MM' / 'S:yyyy-1|2' */
+const ifrWaktuL=w=>{const s=String(w||'');return s.length>=7?ifWaktuL(s.slice(0,1)==='B'?'bulan':'semester',s.slice(2)):s||'-';};
+function ifrRows(){
+  let rw=(IFR&&IFR.rw)||[];
+  const per=S.ifrp||'';
+  if(per)rw=rw.filter(r=>(String(r.waktu||'').slice(0,1)==='B')?(per==='bulan'):(per==='semester'));
+  if(S.ifrj)rw=rw.filter(r=>r.j===S.ifrj);
+  if(S.ifrw)rw=rw.filter(r=>r.waktu===S.ifrw);
+  if(S.ifrk)rw=rw.filter(r=>r.k===S.ifrk);
+  const q=String(S.ifrq||'').trim().toLowerCase();
+  if(q)rw=rw.filter(r=>String(r.n||'').toLowerCase().indexOf(q)>=0||String(r.k||'').toLowerCase().indexOf(q)>=0);
+  return rw;
+}
+function ifrEdit(id){
+  const r=((IFR&&IFR.rw)||[]).find(x=>x.id===id);if(!r)return;
+  const j=(IFR.jn||{})[r.j]||{};
+  modal('Ubah pembayaran infaq',
+    `<p class="mu" style="margin:0 0 6px"><b>${esc(r.n)}</b> · Kelas ${esc(r.k||'-')} · ${esc(j.n||'(jenis dihapus)')} · ${esc(ifrWaktuL(r.waktu))}</p>`+
+    `<label for="ifr-t">Tanggal pembayaran (uang diterima)</label><input type="date" id="ifr-t" class="in" value="${esc(r.t||today())}" max="${today()}">`+
+    `<label for="ifr-v">Nominal (Rp)</label><input id="ifr-v" class="in" type="number" min="1" inputmode="numeric" value="${+r.v||0}">`,
+    [CANCEL,{t:'Simpan',c:'pri',f:()=>{
+      const t=$('ifr-t').value,v=+$('ifr-v').value;
+      if(!t)return toast('Isi tanggal pembayaran','er');
+      if(!Number.isInteger(v)||v<=0)return toast('Nominal harus angka bulat lebih dari 0','er');
+      closeM();run('infaqEdit',{id,tanggal:t,nominal:v},'Pembayaran diperbarui',()=>{IFR=null;KASK='';});
+    }}]);
+}
+function ifrDel(id){
+  const r=((IFR&&IFR.rw)||[]).find(x=>x.id===id);if(!r)return;
+  const j=(IFR.jn||{})[r.j]||{};
+  confirmM('Hapus pembayaran infaq',`Pembayaran ${r.n} (${j.n||''} ${ifrWaktuL(r.waktu)}, ${rpH(r.v)}) akan dihapus dari riwayat dan otomatis hilang dari cashflow. Lanjutkan?`,()=>{
+    run('infaqDel',{id},'Pembayaran dihapus',()=>{IFR=null;KASK='';});
+  });
 }
 function vInfaq(){
-  const ks=ifKelas(),w=keuTulis();
-  if(!S.ift)S.ift=today();
-  if(ks.indexOf(S.ifk)<0)S.ifk=ks[0]||'';
-  const atur=w?`<div class="card"><h3>Pengaturan infaq</h3><div class="row mt" style="flex-wrap:wrap;gap:8px"><select id="if-p" class="in" aria-label="Periode infaq">${Object.keys(IFP).map(k=>`<option value="${k}" ${HE.periode===k?'selected':''}>${IFP[k]}</option>`).join('')}</select><input id="if-n" class="in" type="number" min="1" inputmode="numeric" placeholder="Nominal (Rp)" value="${HE.infaq||''}" aria-label="Nominal infaq"><button class="btn ghost" onclick="ifAtur()">Simpan pengaturan</button></div></div>`:'';
-  const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Infaq santri</h2><span class="mu">${IFP[HE.periode]} · ${HE.infaq?rpH(HE.infaq):'nominal belum diatur'}</span></div>`+atur;
-  if(!ks.length)return head+'<div class="card mt"><div class="note">Belum ada data santri.</div></div>';
-  if(IFQK!==S.ifk+'|'+S.ift+'|'+HE.periode+'|'+HE.infaq)ifLoad();
-  const pick=`<div class="row" style="flex-wrap:wrap;gap:8px"><select class="in" aria-label="Kelas" onchange="ifSet('ifk',this.value)">${ks.map(k=>`<option ${k===S.ifk?'selected':''}>${esc(k)}</option>`).join('')}</select><input type="date" class="in" aria-label="Tanggal dalam periode" value="${S.ift}" onchange="ifSet('ift',this.value)"></div>`;
-  if(!IFQ)return head+`<div class="card mt">${pick}<div class="mt">${lbar('Memuat infaq…')}</div></div>`;
-  const ro=!w;
-  return head+`<div class="card mt">${pick}<p class="mt"><b>${esc(ifPeriodeL())}</b></p>`+
-  (IFQ.efektif?'':'<div class="note">Bukan hari efektif, pembayaran baru tidak bisa dicatat.</div>')+
-  `<div class="stats">${[['Sudah bayar',IFQ.sudah,'ok'],['Belum bayar',IFQ.belum,'er'],['Terkumpul',rpH(IFQ.total),'']].map(([l,v,k])=>`<div class="stat ${k}"><b>${v}</b><span>${l}</span></div>`).join('')}</div>`+
-  `<div class="mcl" style="margin-top:4px">${IFQ.sw.map(s=>`<div class="mcard"><div class="mc-h"><div><b>${esc(s.n)}</b><div class="mc-sub">${s.bayar?'Dibayar '+esc(tglL(s.tanggal)):'Belum dibayar'}</div></div><label class="if-tg${s.bayar?' on':''}"><input type="checkbox" class="if-c" data-s="${esc(s.id)}" data-a="${s.bayar?1:0}" aria-label="Lunas ${esc(s.n)}" ${s.bayar?'checked':''} ${ro?'disabled':''}><span>${s.bayar?'Lunas':'Belum'}</span></label></div></div>`).join('')||`<div class="mcard"><span class="mu">Belum ada santri pada kelas ini.</span></div>`}</div>`+
-  (ro?'':`<label for="if-tb">Tanggal uang diterima</label><input type="date" id="if-tb" class="in" value="${today()}" max="${today()}"><div class="row mt"><button class="btn ghost" onclick="ifSemua()">Centang semua</button><button class="btn pri" onclick="ifSimpan()">Simpan infaq</button></div>`)+`</div>`;
+  const w=keuTulis();
+  if(S.ifrp===undefined){S.ifrp='';S.ifrj='';S.ifrw='';S.ifrk='';S.ifrq='';}
+  const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Infaq</h2>${w?`<div class="row">${ib('','ifAturM()','gear','Pengaturan infaq')}${ibAdd('ifForm()','Tambah infaq')}</div>`:''}</div>`;
+  if(IFR===null&&!IFRB)ifrLoad();
+  if(IFR===null)return head+`<div class="card mt">${lbar('Memuat riwayat infaq…')}</div>`;
+  if(IFR.err)return head+`<div class="card mt"><div class="note">${esc(IFR.err)}</div></div>`;
+  const rw=ifrRows();
+  const tot=rw.reduce((a,r)=>a+(+r.v||0),0);
+  const sid={};rw.forEach(r=>{if(r.sid)sid[r.sid]=1;});
+  const cards=`<div class="stats">${[['Terkumpul',rpH(tot),'ok'],['Pembayaran',rw.length,''],['Santri bayar',Object.keys(sid).length,'']].map(([l,v,k])=>`<div class="stat ${k}"><b>${v}</b><span>${l}</span></div>`).join('')}</div>`;
+  const jnOpt=(HE.ij||[]).filter(j=>!S.ifrp||j.p===S.ifrp);
+  const wkOpt=S.ifrp?ifWaktu(S.ifrp):[];
+  const ks=ifKelas();
+  const filters=`<div class="row" style="flex-wrap:wrap;gap:8px">`+
+    `<select class="in" aria-label="Periode infaq" style="width:auto" onchange="ifrSet('ifrp',this.value)"><option value="">Semua periode</option>${Object.keys(IFP).map(k=>`<option value="${k}" ${S.ifrp===k?'selected':''}>${IFP[k]}</option>`).join('')}</select>`+
+    `<select class="in" aria-label="Jenis infaq" style="width:auto" onchange="ifrSet('ifrj',this.value)"><option value="">Semua jenis</option>${jnOpt.map(j=>`<option value="${esc(j.id)}" ${S.ifrj===j.id?'selected':''}>${esc(j.n)} · ${esc(IFP[j.p]||'')}</option>`).join('')}</select>`+
+    (wkOpt.length?`<select class="in" aria-label="Waktu pembayaran" style="width:auto" onchange="ifrSet('ifrw',this.value)"><option value="">Semua waktu</option>${ifOpt(wkOpt,S.ifrw)}</select>`:'')+
+    `<select class="in" aria-label="Kelas" style="width:auto" onchange="ifrSet('ifrk',this.value)"><option value="">Semua kelas</option>${ks.map(k=>`<option ${S.ifrk===k?'selected':''}>${esc(k)}</option>`).join('')}</select>`+
+    `<input class="in" style="width:auto;flex:1;min-width:150px" aria-label="Cari nama santri" placeholder="Cari nama santri…" value="${esc(S.ifrq||'')}" oninput="ifrCari(this.value)"></div>`;
+  const list=rw.length?rw.map(r=>{
+    const j=(IFR.jn||{})[r.j]||{};
+    return `<div class="mcard"><div class="mc-h"><div><b>${esc(r.n)}</b><div class="mc-sub">Kelas ${esc(r.k||'-')} · ${esc(j.n||'(jenis dihapus)')} · ${esc(ifrWaktuL(r.waktu))}</div><div class="mc-sub">Dibayar ${esc(tglL(r.t))}${r.o&&r.o!=='-'?' · Dicatat '+esc(r.o):''}</div></div><span class="badge b-ok">${rpH(r.v)}</span></div>`+
+      (w?`<div class="mc-f" style="justify-content:flex-end"><span class="acts">${ib('',`ifrEdit('${esc(r.id)}')`,'edit','Ubah pembayaran')}${ib('del',`ifrDel('${esc(r.id)}')`,'trash','Hapus pembayaran')}</span></div>`:'')+`</div>`;
+  }).join(''):`<div class="mcard"><span class="mu">Belum ada pembayaran infaq pada pilihan ini.${w?' Klik ikon + di sebelah ikon pengaturan (kanan atas judul) untuk mencatat pembayaran.':''}</span></div>`;
+  return head+`<div class="card mt">${cards}<div style="margin-top:12px">${filters}</div><div class="mcl" style="margin-top:4px">${list}</div></div>`;
 }
-function ifAtur(){
-  const n=+$('if-n').value,periode=$('if-p').value;
-  if(!Number.isInteger(n)||n<=0)return toast('Isi nominal infaq','er');
-  const go2=()=>run('infaqAturSave',{periode,nominal:n},'Pengaturan infaq disimpan',()=>{IFQK='';});
-  if(periode!==HE.periode)confirmM('Ganti periode infaq','Status lunas pada periode lama tidak terbawa ke periode baru. Uang yang sudah diterima tetap ada di cashflow.',go2);else go2();
+
+/* --- Popup Pengaturan infaq (muncul saat ikon pengaturan di seberang judul Infaq diklik):
+       tab periode Bulanan/Semesteran + CRUD jenis infaq & nominal per periode --- */
+let IFA={id:'',tab:'bulan'};
+function ifAturM(id,tab){
+  if(!keuTulis())return;
+  if(typeof tab==='string'&&IFP[tab])IFA.tab=tab;
+  IFA.id=typeof id==='string'?id:'';
+  const e=IFA.id?(HE.ij||[]).find(j=>j.id===IFA.id):null;
+  if(e)IFA.tab=e.p;
+  const tabs=`<div class="dnav dtabs" role="tablist" aria-label="Periode infaq" style="margin:4px 0 12px">${Object.keys(IFP).map(k=>`<button type="button" class="btn ${IFA.tab===k?'pri':'ghost'}" role="tab" aria-selected="${IFA.tab===k}" onclick="ifAturM('','${k}')">${IFP[k]}</button>`).join('')}</div>`;
+  const list=(HE.ij||[]).filter(j=>j.p===IFA.tab).map(j=>lcard({t:esc(j.n),s:rpH(j.v)+' per santri',a:ib('',`ifAturM('${esc(j.id)}')`,'edit','Ubah jenis & nominal')+ib('del',`ifJenisDel('${esc(j.id)}')`,'trash','Hapus jenis infaq')}));
+  modal('Pengaturan infaq',
+    tabs+
+    `<div class="mcard"><b>${e?'Ubah jenis infaq':'Tambah jenis infaq'} (${esc(IFP[IFA.tab])})</b>`+
+    `<label for="ifa-n">Nama jenis infaq</label><input id="ifa-n" class="in" maxlength="60" value="${e?esc(e.n):''}" placeholder="Contoh: Infaq pembangunan">`+
+    `<label for="ifa-v">Nominal (Rp) per santri</label><input id="ifa-v" class="in" type="number" min="1" inputmode="numeric" value="${e?e.v:''}" placeholder="Contoh: 50000">`+
+    `<div class="row mt"><button class="btn pri" onclick="ifJenisSimpan()">${e?'Simpan perubahan':'Tambah jenis'}</button>${e?`<button class="btn ghost" onclick="ifAturM()">Batal ubah</button>`:''}</div></div>`+
+    `<h3 style="margin:16px 0 0;font-size:.95rem">Jenis infaq ${esc(IFP[IFA.tab].toLowerCase())}</h3>`+lwrap(list,'Belum ada jenis infaq untuk periode ini.'),
+    [{t:'Tutup',c:'ghost',f:()=>closeM()}],false,true);
 }
-function ifSemua(){document.querySelectorAll('.if-c:not(:disabled)').forEach(e=>{e.checked=true;});}
-function ifSimpan(){
-  const items=Array.from(document.querySelectorAll('.if-c')).filter(e=>e.checked!==(e.dataset.a==='1')).map(e=>({s:e.dataset.s,bayar:e.checked}));
+function ifJenisSimpan(){
+  const n=$('ifa-n').value.trim(),v=+$('ifa-v').value;
+  if(!n)return toast('Isi nama jenis infaq','er');
+  if(!Number.isInteger(v)||v<=0)return toast('Nominal harus angka bulat lebih dari 0','er');
+  rpc('infaqJenisSave',{id:IFA.id,n,p:IFA.tab,v}).then(r=>{
+    HE.ij=(r.info&&r.info.ij)||HE.ij;IFR=null;
+    toast(IFA.id?'Jenis infaq diperbarui':'Jenis infaq ditambahkan','ok');
+    render(true);ifAturM();
+  }).catch(e=>toast(e.message,'er'));
+}
+function ifJenisDel(id){
+  const j=(HE.ij||[]).find(x=>x.id===id);if(!j)return;
+  confirmM('Hapus jenis infaq',`"${j.n}" (${IFP[j.p]}, ${rpH(j.v)}) akan dihapus. Jenis yang sudah punya pembayaran tidak bisa dihapus.`,()=>{
+    rpc('infaqJenisDel',{id}).then(r=>{
+      HE.ij=(r.info&&r.info.ij)||[];IFR=null;
+      toast('Jenis infaq dihapus','ok');render(true);ifAturM();
+    }).catch(e=>{toast(e.message,'er');ifAturM();});
+  });
+}
+
+/* --- Popup Tambah infaq: periode -> jenis -> waktu pembayaran -> kelas -> centang nama santri --- */
+let IFM=null,IFMT=0;
+function ifForm(){
+  if(!keuTulis())return;
+  const ks=ifKelas();
+  if(!ks.length)return toast('Belum ada data santri','er');
+  if(!(HE.ij||[]).length){toast('Buat jenis infaq dulu lewat ikon pengaturan','er');return ifAturM();}
+  ifNorm();
+  IFM={p:S.ifp,j:S.ifj,w:S.ifw,k:S.ifk};
+  modal('Tambah infaq',
+    `<label for="ifm-p">Periode infaq</label><select id="ifm-p" class="in" onchange="ifmChg('p',this.value)">${Object.keys(IFP).map(k=>`<option value="${k}" ${k===IFM.p?'selected':''}>${IFP[k]}</option>`).join('')}</select>`+
+    `<label for="ifm-j">Jenis infaq</label><select id="ifm-j" class="in" onchange="ifmChg('j',this.value)"></select>`+
+    `<label for="ifm-w" id="ifm-wl"></label><select id="ifm-w" class="in" onchange="ifmChg('w',this.value)"></select>`+
+    `<label for="ifm-k">Kelas</label><select id="ifm-k" class="in" onchange="ifmChg('k',this.value)">${ks.map(k=>`<option ${k===IFM.k?'selected':''}>${esc(k)}</option>`).join('')}</select>`+
+    `<div id="ifm-list" style="margin-top:10px"></div>`+
+    `<label for="ifm-tb">Tanggal pembayaran (uang diterima)</label><input type="date" id="ifm-tb" class="in" value="${today()}" max="${today()}">`,
+    [CANCEL,{t:'Tandai semua',c:'ghost',f:()=>ifmSemua()},{t:'Simpan',c:'pri',f:()=>ifmSimpan()}],false,true);
+  ifmFill();ifmLoad();
+}
+/* isi ulang dropdown jenis & waktu sesuai periode terpilih */
+function ifmFill(){
+  const j=$('ifm-j'),w=$('ifm-w'),l=$('ifm-wl');if(!j||!w||!IFM)return;
+  const js=ifJenis(IFM.p);
+  if(!js.some(x=>x.id===IFM.j))IFM.j=js[0]?js[0].id:'';
+  if(!ifWaktu(IFM.p).some(o=>o.v===IFM.w))IFM.w=ifWaktuDef(IFM.p);
+  j.innerHTML=ifJenisOpt(IFM.p,IFM.j);
+  w.innerHTML=ifOpt(ifWaktu(IFM.p),IFM.w);
+  if(l)l.textContent=IFM.p==='semester'?'Waktu pembayaran (semester)':'Waktu pembayaran (bulan)';
+}
+function ifmChg(w,v){
+  if(!IFM)return;
+  if(w==='p'){IFM.p=v;IFM.j='';IFM.w='';ifmFill();}else IFM[w]=v;
+  ifmLoad();
+}
+function ifmLoad(){
+  const box=$('ifm-list');if(!box||!IFM)return;
+  const t=++IFMT;
+  if(!IFM.j){box.innerHTML=`<div class="note">Belum ada jenis infaq untuk periode ${esc(IFP[IFM.p].toLowerCase())}. Tambahkan lewat ikon pengaturan.</div>`;return;}
+  box.innerHTML=lbar('Memuat nama santri…');
+  rpc('infaqLoad',{periode:IFM.p,jenis:IFM.j,waktu:IFM.w,kelas:IFM.k}).then(r=>{
+    if(t!==IFMT||!$('ifm-list'))return;
+    const d=r.info;IFM.nom=d.nominal;
+    box.innerHTML=`<p class="mu" style="margin:0 0 6px">Nominal ${rpH(d.nominal)} per santri · ${d.sudah} dari ${d.sw.length} sudah lunas. Nama yang sudah dicentang berarti sudah membayar; hapus centang untuk membatalkan.</p>`+
+      `<div class="mcl">${d.sw.map(s=>`<label class="mcard" style="display:flex;align-items:center;gap:10px;cursor:pointer;margin:0"><input type="checkbox" class="ifm-c" data-s="${esc(s.id)}" data-a="${s.bayar?1:0}" ${s.bayar?'checked':''} aria-label="Lunas ${esc(s.n)}" style="width:20px;height:20px;flex:none;accent-color:var(--pr)"><span style="flex:1;min-width:0"><b>${esc(s.n)}</b>${s.bayar?`<span class="mc-sub" style="display:block">Dibayar ${esc(tglL(s.tanggal))}</span>`:''}</span></label>`).join('')||`<div class="mcard"><span class="mu">Belum ada santri pada kelas ini.</span></div>`}</div>`;
+  }).catch(e=>{if(t===IFMT&&$('ifm-list'))box.innerHTML=`<div class="note">${esc(e.message)}</div>`;});
+}
+function ifmSemua(){
+  const a=Array.from(document.querySelectorAll('.ifm-c'));
+  if(!a.length)return toast('Belum ada nama santri untuk ditandai','er');
+  a.forEach(e=>{e.checked=true;});
+}
+function ifmSimpan(){
+  if(!IFM||!IFM.j)return toast('Pilih jenis infaq','er');
+  const items=Array.from(document.querySelectorAll('.ifm-c')).filter(e=>e.checked!==(e.dataset.a==='1')).map(e=>({s:e.dataset.s,bayar:e.checked}));
   if(!items.length)return toast('Tidak ada perubahan','er');
-  const kirim=()=>run('infaqSave',{kelas:S.ifk,tanggal:S.ift,tglBayar:$('if-tb').value,items},'Infaq disimpan',()=>{IFQK='';KASK='';});
+  const tb=$('ifm-tb').value;
+  if(!tb)return toast('Isi tanggal pembayaran','er');
+  const m=Object.assign({},IFM),pay={periode:m.p,jenis:m.j,waktu:m.w,kelas:m.k,tglBayar:tb,items};
+  const kirim=()=>{
+    S.ifp=m.p;S.ifj=m.j;S.ifw=m.w;S.ifk=m.k;   /* popup berikutnya memakai pilihan terakhir */
+    closeM();run('infaqSave',pay,'Infaq disimpan',()=>{IFR=null;KASK='';});
+  };
   if(items.some(x=>!x.bayar))confirmM('Batalkan pembayaran','Ada centang yang dihapus. Pemasukan terkait akan hilang dari cashflow.',kirim);else kirim();
+}
+
+/* ===== Lampiran opsional (Cashflow & Inventaris): berkas diunggah dulu ke Drive, lalu dirujuk saat disimpan ===== */
+const ATU_EXT=['pdf','doc','docx','xls','xlsx','ppt','pptx','jpg','jpeg','png','txt'];
+const ATU_MAXF=5,ATU_MAXB=5*1024*1024,ATU_TOT=15*1024*1024;
+const attW={};
+function attInit(dst,pid,lst,docId){
+  const W={dst:dst,pid:pid,F:[],KEEP:((lst||[]).filter(f=>f&&f.id)).map(f=>f.id),lst:(lst||[]).filter(f=>f&&f.id),docId:docId||'',busy:0};
+  attW[dst]=W;attRefresh(W);return W;
+}
+function attRefresh(W){const e=$(W.pid);if(e)e.innerHTML=attHtml(W);}
+function attHtml(W){
+  const lama=(W.lst||[]).filter(f=>W.KEEP.indexOf(f.id)>=0).map(f=>`<div class="att-i">${ico('clip')}<span class="att-n" title="${esc(f.n)}">${esc(f.n)}</span><span class="mu nw">${fmtSize(f.s)}</span><button type="button" class="btn ghost sm" onclick="attDl('${W.dst}','${esc(W.docId)}','${esc(f.id)}')">Unduh</button><button type="button" class="btn ghost sm" aria-label="Hapus lampiran" title="Dihapus saat disimpan" onclick="attKeepDel('${W.dst}','${esc(f.id)}')">✕</button></div>`).join('');
+  const baru=W.F.map((f,i)=>`<div class="att-i">${ico('clip')}<span class="att-n" title="${esc(f.n)}">${esc(f.n)}</span><span class="mu nw">${fmtSize(f.s)}</span>${attSt(f)}<button type="button" class="btn ghost sm" aria-label="Batalkan lampiran" onclick="attDelNew('${W.dst}',${i})">✕</button></div>`).join('');
+  const h=lama+baru+(W.busy?'<p class="mu">Memproses berkas…</p>':'');
+  return h||'<p class="mu">Belum ada lampiran.</p>';
+}
+async function attAdd(dst,inp){
+  const W=attW[dst];if(!W)return;
+  const fs=[...inp.files];inp.value='';
+  if(!fs.length)return;
+  let cnt=W.KEEP.length+W.F.length,tot=W.F.reduce((a,x)=>a+x.s,0);
+  W.busy++;attRefresh(W);
+  try{
+    for(const f of fs){
+      const img=/^(jpg|jpeg|png)$/.test(attExt(f.name));
+      if(ATU_EXT.indexOf(attExt(f.name))<0){toast('Jenis berkas "'+f.name+'" tidak diizinkan','er');continue;}
+      if(f.size>(img?ATT_IMG_MAX:ATU_MAXB)){toast('Berkas "'+f.name+'" terlalu besar (maks. '+(img?'15':'5')+' MB)','er');continue;}
+      if(cnt+1>ATU_MAXF){toast('Maksimal '+ATU_MAXF+' lampiran','er');break;}
+      const p=await imgShrink(f);
+      if(p.size>ATU_MAXB){toast('Berkas "'+f.name+'" melebihi 5 MB','er');continue;}
+      if(tot+p.size>ATU_TOT){toast('Total ukuran lampiran melebihi 15 MB','er');break;}
+      const d=await toB64(p),it={n:p.name,s:p.size,st:'up'};
+      W.F.push(it);cnt++;tot+=p.size;attRefresh(W);
+      rpc('lampUp',{dst,n:it.n,d}).then(r=>{
+        const m=r.info||{};
+        if(it.x){rpc('lampBatal',{dst,fileId:m.id}).catch(()=>{});return;}
+        it.id=m.id;it.st='ok';attRefresh(W);
+      }).catch(e=>{
+        if(it.x)return;
+        it.st='err';it.e=e.message;attRefresh(W);toast('Gagal mengunggah "'+it.n+'": '+e.message,'er');
+      });
+    }
+  }catch(e){toast(e.message,'er');}
+  finally{W.busy--;attRefresh(W);}
+}
+function attDelNew(dst,i){
+  const W=attW[dst];if(!W)return;
+  const it=W.F[i];if(!it)return;
+  it.x=true;
+  if(it.st==='ok'&&it.id)rpc('lampBatal',{dst,fileId:it.id}).catch(()=>{});
+  W.F.splice(i,1);attRefresh(W);
+}
+function attKeepDel(dst,id){
+  const W=attW[dst];if(!W)return;
+  W.KEEP=W.KEEP.filter(x=>x!==id);attRefresh(W);
+}
+function attDl(dst,docId,fid){
+  if(!docId)return toast('Simpan dulu datanya; lampiran bisa diunduh setelahnya.','er');
+  toast('Menyiapkan lampiran…');
+  rpc('lampGet',{dst,id:docId,fileId:fid}).then(r=>{
+    const i=r.info||{};
+    const url=URL.createObjectURL(b64Blob(i.d,i.t));
+    const a=document.createElement('a');a.href=url;a.download=i.n||'lampiran';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+  }).catch(e=>toast(e.message,'er'));
+}
+function attReset(dst){
+  const W=attW[dst];if(!W)return;
+  W.F.forEach(it=>{it.x=true;if(it.st==='ok'&&it.id)rpc('lampBatal',{dst,fileId:it.id}).catch(()=>{});});
+  attW[dst]=null;
+}
+function attPayload(dst){
+  const W=attW[dst];if(!W)return{pend:[],keep:[]};
+  return{pend:W.F.map(f=>f.id).filter(Boolean),keep:W.KEEP.slice()};
+}
+function attCek(dst){
+  const W=attW[dst];if(!W)return false;
+  if(W.busy||W.F.some(f=>f.st==='up')){toast('Tunggu sebentar, lampiran masih diunggah','er');return true;}
+  if(W.F.some(f=>f.st==='err')){toast('Ada lampiran yang gagal diunggah. Hapus lalu pilih ulang berkasnya.','er');return true;}
+  return false;
+}
+function attBox(dst){
+  return `<h4 style="margin-top:14px">Lampiran (opsional)</h4><div id="att-${dst}"><p class="mu">Belum ada lampiran.</p></div>`+
+    `<div class="row" style="margin-top:8px"><button type="button" class="btn ghost sm" onclick="$('att-f-${dst}').click()">+ Tambah lampiran</button><input id="att-f-${dst}" type="file" multiple hidden accept="${ATU_EXT.map(e=>'.'+e).join(',')}" onchange="attAdd('${dst}',this)"></div>`;
 }
 
 /* Cashflow */
@@ -3244,12 +3648,12 @@ function vKas(){
   if(KASK!==S.kasb)kasLoad();
   const w=keuTulis(),st=KAS_TABS.some(t=>t[0]===S.kast)?S.kast:'arus';
   const add=st==='masuk'?'masuk':st==='keluar'?'keluar':'';
-  const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Cashflow</h2><div class="row">${w?'':'<span class="badge b-in">Hanya lihat</span>'}<input type="month" class="in" style="width:auto" aria-label="Bulan" value="${S.kasb}" onchange="kasBulan(this.value)">${w?'<button type="button" class="btn pri ib" onclick="kasForm(\'\',\''+add+'\')" aria-label="Tambah transaksi" title="Tambah transaksi">'+ico('plus')+'</button>':''}</div></div>`;
+  const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Cashflow</h2><div class="row">${w?'':'<span class="badge b-in">Hanya lihat</span>'}<input type="month" class="in" style="width:auto" aria-label="Bulan" value="${S.kasb}" onchange="kasBulan(this.value)">${w?ib('','kasAtur()','gear','Pengaturan kategori')+ibAdd("kasForm('','"+add+"')",'Tambah transaksi'):''}</div></div>`;
   const nav=`<div class="dnav dtabs" role="tablist" aria-label="Menu cashflow" style="margin:0 0 12px">${KAS_TABS.map(([k,l])=>`<button class="btn ${st===k?'pri':'ghost'}" role="tab" aria-selected="${st===k}" onclick="kasTab('${k}')">${l}</button>`).join('')}</div>`;
   if(!KAS)return head+nav+`<div class="card">${lbar('Memuat cashflow…')}</div>`;
   const stat=a=>`<div class="stats">${a.map(x=>`<div class="stat ${x[2]}"><b style="font-size:1.1rem">${x[1]}</b><span>${x[0]}</span></div>`).join('')}</div>`;
   const acts=(x,i)=>w&&!x.otomatis?ib('',`kasForm(${i})`,'edit','Ubah transaksi')+ib('del',`kasHapus(${i})`,'trash','Hapus transaksi'):'';
-  const sub=x=>esc(x.tanggal)+(x.kategori?' · '+esc(x.kategori):'')+(x.otomatis?' · otomatis':'');
+  const sub=x=>esc(x.tanggal)+(x.kategori?' · '+esc(x.kategori):'')+(x.lamp&&x.lamp.length?' · '+x.lamp.length+' lampiran':'')+(x.otomatis?' · otomatis':'');
   if(st==='arus')
     return head+nav+stat([['Saldo awal',rpH(KAS.saldoAwal),''],['Pemasukan',rpH(KAS.masuk),'ok'],['Pengeluaran',rpH(KAS.keluar),'er'],['Saldo akhir',rpH(KAS.saldoAkhir),'']])+
       lwrap(KAS.rows.map((x,i)=>lcard({t:esc(x.ket),s:sub(x),r:'<b>'+(x.jenis==='masuk'?'+ ':'− ')+rpH(x.jumlah)+'</b>',c:chip('Saldo',rpH(x.saldo)),a:acts(x,i)})),'Belum ada transaksi pada bulan ini.');
@@ -3258,33 +3662,176 @@ function vKas(){
   return head+nav+stat([[masuk?'Total pemasukan':'Total pengeluaran',rpH(masuk?KAS.masuk:KAS.keluar),masuk?'ok':'er'],['Jumlah transaksi',String(list.length),'']])+kasKat(st)+
     lwrap(list.map(o=>lcard({t:esc(o[0].ket),s:sub(o[0]),r:'<b>'+rpH(o[0].jumlah)+'</b>',a:acts(o[0],o[1])})),masuk?'Belum ada pemasukan pada bulan ini.':'Belum ada pengeluaran pada bulan ini.');
 }
+function kasJenisGanti(){
+  const e=$('ks-c');if(!e)return;
+  e.innerHTML=kasKatOpts($('ks-j')?$('ks-j').value:'masuk','');
+}
 function kasForm(i,j){
   if(!keuTulis())return toast('Hanya Admin dan Bendahara yang dapat mengubah data cashflow','er');
-  const x=i===''?{id:'',tanggal:today(),jenis:j==='masuk'?'masuk':'keluar',kategori:'',ket:'',jumlah:''}:KAS.rows[i];
+  const x=i===''?{id:'',tanggal:today(),jenis:j==='masuk'?'masuk':'keluar',kategori:'',ket:'',jumlah:'',lamp:[]}:KAS.rows[i];
   modal(x.id?'Ubah transaksi':'Tambah transaksi',
-    `<label for="ks-j">Jenis</label><select id="ks-j" class="in"><option value="masuk" ${x.jenis==='masuk'?'selected':''}>Pemasukan</option><option value="keluar" ${x.jenis==='keluar'?'selected':''}>Pengeluaran</option></select>`+
+    `<label for="ks-j">Jenis</label><select id="ks-j" class="in" onchange="kasJenisGanti()"><option value="masuk" ${x.jenis==='masuk'?'selected':''}>Pemasukan</option><option value="keluar" ${x.jenis==='keluar'?'selected':''}>Pengeluaran</option></select>`+
     `<label for="ks-t">Tanggal</label><input type="date" id="ks-t" class="in" max="${today()}" value="${esc(x.tanggal)}">`+
     `<label for="ks-n">Jumlah (Rp)</label><input type="number" id="ks-n" class="in" min="1" inputmode="numeric" value="${x.jumlah}">`+
-    `<label for="ks-c">Kategori</label><input id="ks-c" class="in" maxlength="40" value="${esc(x.kategori)}">`+
-    `<label for="ks-k">Keterangan</label><input id="ks-k" class="in" maxlength="200" value="${esc(x.ket)}">`,
+    `<label for="ks-c">Kategori</label><select id="ks-c" class="in">${kasKatOpts(x.jenis,x.kategori)}</select>`+
+    `<label for="ks-k">Keterangan</label><input id="ks-k" class="in" maxlength="200" value="${esc(x.ket)}">`+
+    attBox('kas'),
     [CANCEL,{t:'Simpan',c:'pri',f:()=>{
       const p={id:x.id,jenis:$('ks-j').value,tanggal:$('ks-t').value,jumlah:+$('ks-n').value,kategori:$('ks-c').value.trim(),ket:$('ks-k').value.trim()};
       if(!p.tanggal||!Number.isInteger(p.jumlah)||p.jumlah<=0||!p.ket)return toast('Lengkapi tanggal, jumlah, dan keterangan','er');
-      closeM();run('kasSave',p,'Transaksi disimpan',()=>{KASK='';S.kasb=p.tanggal.slice(0,7);});
+      if(attCek('kas'))return;
+      Object.assign(p,attPayload('kas'));
+      closeM();attReset('kas');
+      run('kasSave',p,'Transaksi disimpan',()=>{KASK='';S.kasb=p.tanggal.slice(0,7);});
     }}]);
+  attInit('kas','att-kas',(x.lamp||[]).filter(f=>f&&f.id),x.id);
 }
 function kasHapus(i){if(!keuTulis())return toast('Hanya Admin dan Bendahara yang dapat mengubah data cashflow','er');const x=KAS.rows[i];confirmM('Hapus transaksi',x.ket+' ('+rpH(x.jumlah)+') akan dihapus.',()=>run('kasDel',{id:x.id},'Transaksi dihapus',()=>{KASK='';}));}
 
+/* --- Popup Pengaturan kategori cashflow (muncul saat ikon pengaturan di sebelah tombol + diklik):
+       CRUD pilihan kategori untuk dropdown form pemasukan & pengeluaran --- */
+let KKA={tab:'masuk',ed:''};
+const KKA_L={masuk:'Jenis pemasukan',keluar:'Jenis pengeluaran'};
+const kasKatAll=()=>(HE.kat&&HE.kat.masuk)?HE.kat:{masuk:[],keluar:[]};
+function kasAtur(id,tab){
+  if(!keuTulis())return toast('Hanya Admin dan Bendahara yang dapat mengubah kategori cashflow','er');
+  if(typeof tab==='string'&&KKA_L[tab])KKA.tab=tab;
+  KKA.ed=typeof id==='string'?id:'';
+  const a=(kasKatAll()[KKA.tab])||[],e=KKA.ed?a.find(t=>t.id===KKA.ed):null;
+  const tabs=`<div class="dnav dtabs" role="tablist" aria-label="Jenis kategori" style="margin:4px 0 12px">${Object.keys(KKA_L).map(k=>`<button type="button" class="btn ${KKA.tab===k?'pri':'ghost'}" role="tab" aria-selected="${KKA.tab===k}" onclick="kasAtur('','${k}')">${KKA_L[k]}</button>`).join('')}</div>`;
+  const list=a.map(t=>lcard({t:esc(t.n),a:ib('',`kasAtur('${esc(t.id)}')`,'edit','Ubah kategori')+ib('del',`kasKatDel('${esc(t.id)}')`,'trash','Hapus kategori')}));
+  modal('Pengaturan kategori cashflow',
+    tabs+
+    `<div class="mcard"><b>${e?'Ubah kategori':'Tambah kategori'} (${esc(KKA_L[KKA.tab].toLowerCase())})</b>`+
+    `<label for="kka-n">Nama kategori</label><input id="kka-n" class="in" maxlength="60" value="${e?esc(e.n):''}" placeholder="Contoh: ${KKA.tab==='masuk'?'Donasi alumni':'Operasional harian'}">`+
+    `<div class="row mt"><button class="btn pri" onclick="kasKatSimpan()">${e?'Simpan perubahan':'Tambah kategori'}</button>${e?`<button class="btn ghost" onclick="kasAtur()">Batal ubah</button>`:''}</div></div>`+
+    `<h3 style="margin:16px 0 0;font-size:.95rem">Daftar kategori</h3>`+lwrap(list,'Belum ada kategori. Pilihan ini dipakai dropdown Kategori di form pemasukan/pengeluaran.'),
+    [{t:'Tutup',c:'ghost',f:()=>closeM()}],false,true);
+}
+function kasKatSimpan(){
+  const n=$('kka-n')?$('kka-n').value.trim():'';
+  if(!n)return toast('Isi nama kategori','er');
+  rpc('kasKatSave',{jenis:KKA.tab,id:KKA.ed,n}).then(r=>{
+    if(r.info&&r.info.kat)HE.kat=r.info.kat;
+    toast(KKA.ed?'Kategori diperbarui':'Kategori ditambahkan','ok');
+    render(true);kasAtur();
+  }).catch(e=>toast(e.message,'er'));
+}
+function kasKatDel(id){
+  const x=((kasKatAll()[KKA.tab])||[]).find(t=>t.id===id);if(!x)return;
+  confirmM('Hapus kategori','Kategori "'+x.n+'" akan dihapus dari pilihan dropdown. Kategori yang masih dipakai transaksi tidak bisa dihapus. Lanjutkan?',()=>{
+    rpc('kasKatDel',{jenis:KKA.tab,id}).then(r=>{
+      if(r.info&&r.info.kat)HE.kat=r.info.kat;
+      toast('Kategori dihapus','ok');render(true);kasAtur();
+    }).catch(e=>{toast(e.message,'er');kasAtur();});
+  });
+}
+/* opsi dropdown kategori; nilai lama yang tidak ada di daftar tetap tampil agar bisa disimpan ulang */
+function kasKatOpts(jenis,cur){
+  const a=((kasKatAll()[jenis])||[]).slice();
+  const cv=String(cur||'').trim();
+  if(cv&&!a.some(t=>t.n.toLowerCase()===cv.toLowerCase()))a.push({id:'__lama',n:cv+' (nilai lama)'});
+  return a.map(t=>`<option value="${esc(t.n)}" ${t.n.toLowerCase()===cv.toLowerCase()?'selected':''}>${esc(t.n)}</option>`).join('')||'<option value="">Lainnya</option>';
+}
 
-/* ===== Kelas & periode ajar ===== */
+/* ===== Inventaris: daftar aset pesantren (kelola Admin & Bendahara, lihat: + Pimpinan) ===== */
+let INV=null,INVB=false,INVQ=0;
+const INV_KONDISI=['Baik','Rusak ringan','Rusak berat'];
+function invLoad(){
+  INVB=true;INV=null;
+  rpc('invList',{}).then(r=>{INVB=false;INV=r.info||{rows:[]};render(true);})
+    .catch(e=>{INVB=false;INV={err:e.message,rows:[]};render(true);toast(e.message,'er');});
+}
+function invCari(v){clearTimeout(INVQ);INVQ=setTimeout(()=>{S.invq=v;render(true);},300);}
+function invRows(){
+  let rw=(INV&&INV.rows)||[];
+  const q=String(S.invq||'').trim().toLowerCase();
+  if(q)rw=rw.filter(r=>String(r.nama||'').toLowerCase().indexOf(q)>=0||String(r.kategori||'').toLowerCase().indexOf(q)>=0||String(r.lokasi||'').toLowerCase().indexOf(q)>=0);
+  return rw;
+}
+function invLampChips(x){
+  return (x.lamp||[]).map(f=>`<button type="button" class="tag" style="cursor:pointer;display:inline-flex;align-items:center;gap:5px" onclick="attDl('inv','${esc(x.id)}','${esc(f.id)}')" title="Unduh ${esc(f.n)}">${ico('clip')}<span style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.n)}</span></button>`).join('');
+}
+function vInv(){
+  const w=keuTulis();
+  const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Inventaris</h2><div class="row">${w?'':'<span class="badge b-in">Hanya lihat</span>'}${w?ibAdd('invForm()','Tambah inventaris'):''}</div></div>`;
+  if(INV===null&&!INVB)invLoad();
+  if(INV===null)return head+`<div class="card mt">${lbar('Memuat inventaris…')}</div>`;
+  if(INV.err)return head+`<div class="card mt"><div class="note">${esc(INV.err)}</div></div>`;
+  const rw=invRows();
+  const all=INV.rows||[];
+  const cards=`<div class="stats">${[
+    ['Jenis barang',all.length,''],
+    ['Total unit',String(all.reduce((a,r)=>a+(+r.jumlah||0),0)),''],
+    ['Nilai perolehan',rpH(all.reduce((a,r)=>a+(+r.harga||0),0)),'ok'],
+    ['Rusak',String(all.filter(r=>r.kondisi!=='Baik').length),'er']
+  ].map(([l,v,k])=>`<div class="stat ${k}"><b>${v}</b><span>${l}</span></div>`).join('')}</div>`;
+  const filters=`<div class="row" style="flex-wrap:wrap;gap:8px"><input class="in" style="width:auto;flex:1;min-width:180px" aria-label="Cari barang" placeholder="Cari nama, kategori, atau lokasi…" value="${esc(S.invq||'')}" oninput="invCari(this.value)"></div>`;
+  const kondisiBadge=k=>k==='Baik'?'<span class="badge b-ok">Baik</span>':k==='Rusak ringan'?'<span class="badge b-wa">Rusak ringan</span>':'<span class="badge b-er">Rusak berat</span>';
+  const list=rw.length?rw.map(x=>`<div class="mcard"><div class="mc-h"><div><b>${esc(x.nama)}</b>${x.kategori?` <span class="tag">${esc(x.kategori)}</span>`:''}<div class="mc-sub">${esc(x.lokasi||'Lokasi belum diisi')} · ${x.jumlah} unit · ${esc(tglL(x.tanggal))}</div><div class="mc-sub">${kondisiBadge(x.kondisi)}${x.o&&x.o!=='-'?' · Dicatat '+esc(x.o):''}</div></div><span class="badge b-in">${rpH(x.harga)}</span></div>`+
+    (x.ket?`<div class="mbody mt">${esc(x.ket)}</div>`:'')+
+    ((x.lamp||[]).length?`<div class="mc-chips">${invLampChips(x)}</div>`:'')+
+    (w?`<div class="mc-f" style="justify-content:flex-end"><span class="acts">${ib('',`invForm('${esc(x.id)}')`,'edit','Ubah inventaris')}${ib('del',`invDel('${esc(x.id)}')`,'trash','Hapus inventaris')}</span></div>`:'')+`</div>`).join(''):
+    `<div class="mcard"><span class="mu">${(S.invq||'')?'Tidak ada barang yang cocok dengan pencarian.':(w?'Belum ada data inventaris. Klik "+ Tambah inventaris" untuk mencatat barang pertama.':'Belum ada data inventaris.')}</span></div>`;
+  return head+`<div class="card mt">${cards}<div style="margin-top:12px">${filters}</div><div class="mcl" style="margin-top:4px">${list}</div></div>`;
+}
+function invForm(id){
+  if(!keuTulis())return toast('Hanya Admin dan Bendahara yang dapat mengubah data inventaris','er');
+  const x=id?((INV&&INV.rows)||[]).find(r=>r.id===id):null;
+  if(id&&!x)return;
+  const v=x||{id:'',tanggal:today(),nama:'',kategori:'',lokasi:'',kondisi:'Baik',jumlah:1,harga:'',ket:'',lamp:[]};
+  modal(id?'Ubah inventaris':'Tambah inventaris',
+    `<label for="iv-n">Nama barang *</label><input id="iv-n" class="in" maxlength="80" value="${esc(v.nama)}" placeholder="Contoh: Meja kelas, Speaker masjid, Lemari arsip">`+
+    `<label for="iv-t">Tanggal perolehan</label><input type="date" id="iv-t" class="in" max="${today()}" value="${esc(v.tanggal)}">`+
+    `<label for="iv-c">Kategori</label><input id="iv-c" class="in" maxlength="40" value="${esc(v.kategori)}" placeholder="Contoh: Perabot, Elektronik, Buku">`+
+    `<label for="iv-l">Lokasi / ruang</label><input id="iv-l" class="in" maxlength="60" value="${esc(v.lokasi)}" placeholder="Contoh: Kelas 7A, Mushola, Kantor">`+
+    `<div class="frm-r"><span class="mu" style="flex:0 0 130px">Kondisi</span><div class="frm-w"><select id="iv-k" class="in">${INV_KONDISI.map(k=>`<option value="${k}" ${v.kondisi===k?'selected':''}>${k}</option>`).join('')}</select></div></div>`+
+    `<label for="iv-j">Jumlah unit *</label><input type="number" id="iv-j" class="in" min="1" inputmode="numeric" value="${+v.jumlah||1}">`+
+    `<label for="iv-h">Nilai perolehan (Rp, total)</label><input type="number" id="iv-h" class="in" min="0" inputmode="numeric" value="${v.harga===''?'':+v.harga}" placeholder="0 bila bantuan/hibah">`+
+    `<label for="iv-ket">Keterangan</label><input id="iv-ket" class="in" maxlength="200" value="${esc(v.ket)}">`+
+    attBox('inv'),
+    [CANCEL,{t:'Simpan',c:'pri',f:()=>{
+      const p={id:v.id,nama:$('iv-n').value.trim(),tanggal:$('iv-t').value,kategori:$('iv-c').value.trim(),lokasi:$('iv-l').value.trim(),
+               kondisi:$('iv-k').value,jumlah:+$('iv-j').value,harga:$('iv-h').value===''?0:+$('iv-h').value,ket:$('iv-ket').value.trim()};
+      if(!p.nama)return toast('Isi nama barang','er');
+      if(!p.tanggal)return toast('Isi tanggal perolehan','er');
+      if(!Number.isInteger(p.jumlah)||p.jumlah<1)return toast('Jumlah unit harus angka bulat minimal 1','er');
+      if(!Number.isInteger(p.harga)||p.harga<0)return toast('Nilai perolehan harus angka bulat 0 atau lebih','er');
+      if(attCek('inv'))return;
+      Object.assign(p,attPayload('inv'));
+      closeM();attReset('inv');
+      run('invSave',p,'Inventaris disimpan',()=>{INV=null;});
+    }}]);
+  attInit('inv','att-inv',(v.lamp||[]).filter(f=>f&&f.id),v.id);
+}
+function invDel(id){
+  if(!keuTulis())return toast('Hanya Admin dan Bendahara yang dapat mengubah data inventaris','er');
+  const x=((INV&&INV.rows)||[]).find(r=>r.id===id);if(!x)return;
+  confirmM('Hapus inventaris','"'+x.nama+'"'+((x.lamp||[]).length?' beserta lampirannya':'')+' akan dihapus. Lanjutkan?',
+    ()=>run('invDel',{id},'Inventaris dihapus',()=>{INV=null;}));
+}
+
+
+/* ===== Kelas & periode ajar =====
+   Periode ditetapkan di kode: 1 periode = 6 bulan (semester ganjil Jul-Des / genap Jan-Jun seperti sekolah).
+   Bedanya dengan sekolah: kenaikan kelas dicek SETIAP AKHIR PERIODE (6 bulan), bukan setiap 2 periode —
+   di akhir periode dipilih santri mana yang naik kelas, tinggal, pindah, atau keluar. */
 let PAD=null,PED=null;
 const paSt={AKTIF:'ok',DRAFT:'wa',ARSIP:'er'};
 function paTambahBulan(t,n){const d=pd(t),h=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);d.setDate(Math.min(h,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));d.setDate(d.getDate()-1);return dstr(d);}
+/* nama periode otomatis dari tanggal mulai: Ganjil 2026/2027 (mulai Jul-Des) atau Genap 2025/2026 (mulai Jan-Jun) */
+function paNamaAuto(mulai){
+  const m=/^(\d{4})-(\d{2})/.exec(String(mulai||''));if(!m)return'';
+  const y=+m[1],mo=+m[2];
+  return mo>=7?'Ganjil '+y+'/'+(y+1):mo>=1?'Genap '+(y-1)+'/'+y:'';
+}
+/* kelas berikutnya untuk kenaikan kelas: 7A -> 8A (angka di awal naik satu, sufiks dipertahankan) */
+function paKelasNaik(k){const m=/^\s*(\d+)(.*)$/.exec(String(k||''));return m?String(+m[1]+1)+m[2]:'';}
 function paBuka(id){
   const x=PAD.list.find(a=>a.id===id);
   const dasar=x||PAD.list.find(a=>a.status==='AKTIF');
   const mulai=x?x.mulai:today();
-  PED={id:x?x.id:'',status:x?x.status:'DRAFT',nama:x?x.nama:'',mulai,selesai:x?x.selesai:paTambahBulan(mulai,PAD.bulan),kelas:[],santri:{}};
+  PED={id:x?x.id:'',status:x?x.status:'DRAFT',nama:x?x.nama:paNamaAuto(mulai),mulai,selesai:x?x.selesai:paTambahBulan(mulai,PAD.bulan),kelas:[],santri:{}};
   const nama=new Set(SW.map(s=>s.k).filter(Boolean));
   if(dasar)dasar.kelas.forEach(k=>nama.add(k.k));
   PED.kelas=Array.from(nama).sort((a,b)=>a.localeCompare(b,'id',{numeric:true})).map(k=>{const o=x&&x.kelas.find(a=>a.k===k);return{k,materi:o?o.materi:'',u:o?o.u:''};});
@@ -3295,8 +3842,8 @@ function paBuka(id){
 }
 function aPeriode(){
   if(!PAD)return'<div class="card mu">Data periode belum dimuat.</div>';
-  return`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Kelas &amp; periode</h2>${ibAdd("paBuka('')",'Periode baru')}</div>`+
-  `<div class="card"><label for="pa-b">Lama periode bawaan (bulan)</label><div class="row" style="gap:8px"><input id="pa-b" class="in" type="number" min="1" max="24" value="${PAD.bulan}"><button class="btn ghost" onclick="run('paBulanSave',{bulan:+$('pa-b').value},'Lama periode disimpan')">Simpan</button></div></div>`+
+  return`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Kelas</h2>${ibAdd("paBuka('')",'Periode baru')}</div>`+
+  `<div class="card"><h3>Periode = 6 bulan (semester ganjil &amp; genap)</h3><p class="mu" style="margin:6px 0 0">Satu periode ditetapkan 6 bulan, mengikuti semester sekolah: <b>ganjil</b> (Juli&ndash;Desember) dan <b>genap</b> (Januari&ndash;Juni), dengan nama periode otomatis (contoh: Ganjil 2026/2027). Berbeda dari sekolah yang menaikkan kelas setiap 2 periode (1 tahun), di aplikasi ini <b>kenaikan kelas dicek setiap akhir periode (6 bulan)</b>: saat membuat periode berikutnya, pilih santri mana yang naik kelas, tinggal, pindah, atau keluar.</p></div>`+
   (PAD.list.length?PAD.list.map(x=>`<div class="card mt"><div class="bt" style="flex-wrap:wrap"><div><h3>${esc(x.nama)} <span class="badge b-${paSt[x.status]}">${x.status}</span></h3><p class="mu">${esc(tglL(x.mulai))} s.d. ${esc(tglL(x.selesai))}</p></div><div class="row">`+
     (x.status!=='ARSIP'?ib('',`paBuka('${esc(x.id)}')`,'edit','Atur periode'):'')+
     (x.status==='DRAFT'?`<button class="btn pri sm" onclick="paAktif('${esc(x.id)}')">Aktifkan</button><button class="btn ghost sm" onclick="paHapus('${esc(x.id)}')">Hapus</button>`:'')+
@@ -3307,12 +3854,27 @@ function paEditor(){
   const opsi=cur=>[''].concat(PED.kelas.map(k=>k.k)).map(k=>`<option value="${esc(k)}" ${k===cur?'selected':''}>${k?esc(k):'Keluar / lulus'}</option>`).join('');
   const sw=SW.slice().sort((a,b)=>a.k.localeCompare(b.k,'id',{numeric:true})||a.n.localeCompare(b.n));
   return``+
-  `<div class="card"><label for="pa-n">Nama periode</label><input id="pa-n" class="in" maxlength="40" value="${esc(PED.nama)}" ${PED.status==='AKTIF'?'disabled':''} placeholder="Contoh: Januari - Juni 2027" oninput="PED.nama=this.value">`+
-  `<label for="pa-m">Mulai</label><input id="pa-m" class="in" type="date" value="${PED.mulai}" onchange="if(this.value){PED.mulai=this.value;PED.selesai=paTambahBulan(this.value,PAD.bulan);paDraw()}">`+
-  `<label for="pa-s">Selesai</label><input id="pa-s" class="in" type="date" value="${PED.selesai}" onchange="PED.selesai=this.value"></div>`+
+  `<div class="card"><label for="pa-n">Nama periode (otomatis)</label><input id="pa-n" class="in" maxlength="40" value="${esc(PED.nama)}" disabled>`+
+  `<p class="mu" style="margin:4px 0 0">Mengikuti semester: mulai Juli&ndash;Desember = Ganjil, Januari&ndash;Juni = Genap.</p>`+
+  `<label for="pa-m">Mulai</label><input id="pa-m" class="in" type="date" value="${PED.mulai}" onchange="if(this.value){PED.mulai=this.value;PED.selesai=paTambahBulan(this.value,PAD.bulan);PED.nama=paNamaAuto(this.value);paDraw()}">`+
+  `<label for="pa-s">Selesai (otomatis: 6 bulan)</label><input id="pa-s" class="in" type="date" value="${PED.selesai}" disabled></div>`+
   `<div class="card mt"><h3>Materi dan ustadz tiap kelas</h3><div class="mcl mt">${PED.kelas.map((k,i)=>`<div class="mcard"><div class="mc-h"><div><b>Kelas ${esc(k.k)}</b></div></div><div class="frm-r"><span class="mu">Materi</span><div class="frm-w"><input class="in" maxlength="80" aria-label="Materi ${esc(k.k)}" value="${esc(k.materi)}" oninput="PED.kelas[${i}].materi=this.value"></div></div><div class="frm-r"><span class="mu">Ustadz pengampu</span><div class="frm-w"><select class="in" aria-label="Ustadz ${esc(k.k)}" onchange="PED.kelas[${i}].u=this.value"><option value="">Pilih ustadz</option>${us.map(g=>`<option value="${esc(g.id)}" ${g.id===k.u?'selected':''}>${esc(g.n)}</option>`).join('')}</select></div></div></div>`).join('')||`<div class="mcard"><span class="mu">Belum ada kelas.</span></div>`}</div>`+
   `<div class="row mt" style="gap:8px"><input id="pa-k" class="in" maxlength="30" placeholder="Nama kelas baru"><button class="btn ghost" onclick="paKelas()">Tambah kelas</button></div></div>`+
-  `<div class="card mt"><h3>Penempatan santri</h3><p class="mu">Pilih kelas tiap santri pada periode ini (naik, tinggal, pindah, atau keluar).</p><div class="mcl mt">${sw.map(s=>`<div class="mcard"><div class="mc-h"><div><b>${esc(s.n)}</b><div class="mc-sub">Kelas sekarang: ${esc(s.k||'-')}</div></div><select class="in" aria-label="Kelas ${esc(s.n)}" onchange="PED.santri['${esc(s.id)}']=this.value">${opsi(PED.santri[s.id])}</select></div></div>`).join('')||`<div class="mcard"><span class="mu">Belum ada santri.</span></div>`}</div></div>`;
+  `<div class="card mt"><h3>Penempatan santri di akhir periode</h3><p class="mu">Pilih kelas tiap santri untuk periode baru ini: naik, tinggal, pindah, atau keluar. Gunakan &ldquo;Tandai semua naik&rdquo; lalu ubah santri yang tidak naik.</p>`+
+  `<div class="row" style="gap:8px;margin-top:8px"><button class="btn ghost sm" onclick="paNaikSemua()">Tandai semua naik kelas</button></div>`+
+  `<div class="mcl mt">${sw.map(s=>`<div class="mcard"><div class="mc-h"><div><b>${esc(s.n)}</b><div class="mc-sub">Kelas sekarang: ${esc(s.k||'-')}</div></div><select class="in" aria-label="Kelas ${esc(s.n)}" onchange="PED.santri['${esc(s.id)}']=this.value">${opsi(PED.santri[s.id])}</select></div></div>`).join('')||`<div class="mcard"><span class="mu">Belum ada santri.</span></div>`}</div></div>`;
+}
+/* tandai semua santri naik satu kelas (7A -> 8A); kelas tujuan harus sudah ada di daftar kelas periode ini */
+function paNaikSemua(){
+  const ada={};PED.kelas.forEach(k=>{ada[k.k]=1;});
+  let n=0;
+  Object.keys(PED.santri).forEach(id=>{
+    const cur=PED.santri[id];if(!cur)return;
+    const nk=paKelasNaik(cur);
+    if(nk&&ada[nk]&&nk!==cur){PED.santri[id]=nk;n++;}
+  });
+  paDraw();
+  toast(n?'Santri ditandai naik ke kelas berikutnya. Periksa kembali, ubah yang tidak naik.':'Tidak ada kelas tujuan (contoh 8A) di daftar kelas. Tambahkan dulu kelasnya.','');
 }
 function paModal(){
   modal(PED.id?'Atur periode':'Periode baru',paEditor(),[{t:'Batal',c:'ghost',f:()=>{PED=null;closeM();}},{t:'Simpan',c:'pri',f:paSimpan}],false,true);
@@ -3340,7 +3902,7 @@ function vAdmin(){
   if(S.user.mc){setTimeout(autoAkun,80);return`<div class="card"><h2>Keamanan akun</h2><p class="mu mt">Anda wajib mengganti kata sandi bawaan sebelum dapat menggunakan aplikasi. Username bawaan juga dapat Anda ubah.</p><button class="btn pri" style="margin-top:16px" onclick="akunM()">Atur akun sekarang</button></div>`;}
   const al=tabsFor(S.user.r).map(t=>t.k);
   if(al.indexOf(S.tab)<0)S.tab=al[0]||'dbd';
-  return({dbd:vHome,rklap:vDbd,pengaturan:aCfg,absen:aAbsen,jadwal:aJadwal,user:aUser,kop:aKop,log:aLog,nilai:vNilai,nilaimgr:aNilaiMgr,santri:aNilaiSw,pengkur:aPengKur,soal:vSoal,pengmateri:vPengMateri,absmapel:vAbsMapel,infaq:vInfaq,kas:vKas,hariefektif:aHariEf,periode:aPeriode}[S.tab]||vHome)();
+  return({dbd:vHome,rklap:vDbd,pengaturan:aCfg,absen:aAbsen,jadwal:aJadwal,user:aUser,kop:aKop,log:aLog,nilai:vNilai,nilaimgr:aNilaiMgr,santri:aNilaiSw,pengkur:aPengKur,soal:vSoal,pengmateri:vPengMateri,absmapel:vAbsMapel,infaq:vInfaq,kas:vKas,inventaris:vInv,hariefektif:aHariEf,periode:aPeriode}[S.tab]||vHome)();
 }
 
 /* ===== Beranda: pengumuman terbaru ===== */
@@ -4296,7 +4858,7 @@ function aUser(){
   `<button class="btn ghost" onclick="resetPwAll()">Reset sandi massal (${nGP})</button>`+
   `<button class="btn ghost" onclick="unduhKred()">Unduh lembar username &amp; sandi</button>`+
   `</div>`+
-  lwrap(G.map(g=>lcard({t:esc(g.n),s:esc(g.u),r:sdBadge(g),c:roleBadge(rsOf(g).join(',')),a:ib('',`uModal('${g.id}')`,'edit','Ubah user')+ib('',`resetUn('${g.id}')`,'idreset','Reset username')+(hasR(g,'ADMIN')?'':ib('',`resetPw('${g.id}')`,'key','Reset sandi')+ib('del',`delU('${g.id}')`,'trash','Hapus user'))})),'Belum ada user.');
+  lwrap(G.map(g=>lcard({t:esc(g.n),s:esc(g.u)+(g.jb?' · '+esc(g.jb):''),r:sdBadge(g),c:roleBadge(rsOf(g).join(',')),a:ib('',`bioUst('${g.id}')`,'idcard','Biodata ustadz')+ib('',`uModal('${g.id}')`,'edit','Ubah user')+ib('',`resetUn('${g.id}')`,'idreset','Reset username')+(hasR(g,'ADMIN')?'':ib('',`resetPw('${g.id}')`,'key','Reset sandi')+ib('del',`delU('${g.id}')`,'trash','Hapus user'))})),'Belum ada user.');
 }
 function uDet(id){
   const g=G.find(x=>x.id===id);if(!g)return;
@@ -4307,16 +4869,27 @@ function uDet(id){
 function uModal(id){
   const g=G.find(x=>x.id===id);
   const isEdit=!!g;
+  const bioBio=g?bioFields(g)+
+    `<label for="bio-jb">Jabatan (bagian kepengurusan)</label><input id="bio-jb" class="in" maxlength="80" value="${esc(g.jb||'')}" placeholder="Contoh: Ketua Bidang Kurikulum">`+
+    `<label for="bio-rw">Riwayat pesantren</label><input id="bio-rw" class="in" maxlength="200" value="${esc(g.rw||'')}" placeholder="Nama Pondok Pesantren / Tahun Lulus">`+
+    `<label for="bio-wa">No. WhatsApp</label><input id="bio-wa" class="in" maxlength="30" inputmode="tel" value="${esc(g.wa||'')}" placeholder="Contoh: 0812-3456-7890">`+
+    `<label for="bio-ms">Media sosial (opsional)</label><input id="bio-ms" class="in" maxlength="120" value="${esc(g.ms||'')}" placeholder="Instagram / YouTube / dll.">`:'';
   modal(isEdit?'Ubah user':'Tambah user',
     isEdit
       ?`<p class="mu">${roleBadge(rsOf(g).join(','))}</p>`+
        `<label for="u-n">Nama lengkap dan gelar</label><input id="u-n" class="in" value="${esc(g.n)}">`+(hasR(g,'ADMIN')?'':rolePick(rsOf(g))+wkField(g.wk||''))+
        `<label for="u-u">Username</label><input id="u-u" class="in" value="${esc(g.u)}" autocomplete="off">`+
-       `<label for="u-p">Kata sandi (kosongkan jika tidak diubah)</label><input id="u-p" class="in" type="text" autocomplete="off" placeholder="Biarkan kosong = tidak diubah">`
+       `<label for="u-p">Kata sandi (kosongkan jika tidak diubah)</label><input id="u-p" class="in" type="text" autocomplete="off" placeholder="Biarkan kosong = tidak diubah">`+
+       bioBio
       :`<label for="u-n">Nama lengkap dan gelar</label><input id="u-n" class="in" placeholder="Contoh: Muhammad Nur Pauzi, S.Pd.">`+
        rolePick(['USTADZ'])+
        wkField('')+
-       `<label for="u-p">Kata sandi (opsional)</label><input id="u-p" class="in" type="text" autocomplete="off" placeholder="Default: 123456">`,
+       `<label for="u-p">Kata sandi (opsional)</label><input id="u-p" class="in" type="text" autocomplete="off" placeholder="Default: 123456">`+
+       bioFields(null)+
+       `<label for="bio-jb">Jabatan (bagian kepengurusan)</label><input id="bio-jb" class="in" maxlength="80" placeholder="Contoh: Ketua Bidang Kurikulum">`+
+       `<label for="bio-rw">Riwayat pesantren</label><input id="bio-rw" class="in" maxlength="200" placeholder="Nama Pondok Pesantren / Tahun Lulus">`+
+       `<label for="bio-wa">No. WhatsApp</label><input id="bio-wa" class="in" maxlength="30" inputmode="tel" placeholder="Contoh: 0812-3456-7890">`+
+       `<label for="bio-ms">Media sosial (opsional)</label><input id="bio-ms" class="in" maxlength="120" placeholder="Instagram / YouTube / dll.">`,
   [CANCEL,{t:'Simpan',c:'pri',f:()=>{
     const n=$('u-n').value.trim();
     if(!n)return toast('Nama wajib diisi','er');
@@ -4328,7 +4901,7 @@ function uModal(id){
       if(rs.indexOf('WALIKELAS')>=0&&!wkOf())return toast('Pilih kelas binaan untuk role Wali kelas','er');
       if(p&&p.length<6)return toast('Kata sandi minimal 6 karakter','er');
       closeM();
-      rpc('saveUser',{id:'',n,rs,p,wk:wkOf()}).then(res=>{
+      rpc('saveUser',Object.assign({id:'',n,rs,p,wk:wkOf()},bioRead())).then(res=>{
         const info=(res&&res.info)||{};
         render();
         modal('Username dibuat otomatis',
@@ -4344,7 +4917,7 @@ function uModal(id){
       if(rs&&!rs.length)return toast('Pilih minimal satu hak akses','er');
       if(rs&&rs.indexOf('WALIKELAS')>=0&&rs.indexOf('USTADZ')<0)return toast('Role Wali kelas hanya bisa disematkan pada user dengan hak akses Ustadz','er');
       if(rs&&rs.indexOf('WALIKELAS')>=0&&!wkOf())return toast('Pilih kelas binaan untuk role Wali kelas','er');
-      closeM();run('saveUser',{id,n,u:uu,p,rs,wk:wkOf()},'Data user tersimpan');
+      closeM();run('saveUser',Object.assign({id,n,u:uu,p,rs,wk:wkOf()},bioRead()),'Data user tersimpan');
     }
   }}]);
 }
@@ -4670,7 +5243,7 @@ function vNilai(){
   const klAll=kelasList(),kl=klAll.filter(k=>!m||mapelBerlaku(m,k)&&(!gur||mpKelasOk(m,S.user.id,k)));
   if(S.nk&&kl.indexOf(S.nk)<0)S.nk='';
   if(S.njv&&!nj().some(j=>j.k===S.njv))S.njv='';
-  const hint=gur?'Hubungi admin agar mapel tersebut diampu kepada Anda.':'Atur di menu Kelas & periode.';
+  const hint=gur?'Hubungi admin agar mapel tersebut diampu kepada Anda.':'Atur di menu Kelas.';
   let body;
   if(!mpAll.length)body=`<div class="note">${gur?'Belum ada materi kelas yang Anda ampu.':'Belum ada materi.'} ${hint}</div>`;
   else if(!klAll.length)body=`<div class="note">Belum ada data santri. ${hint}</div>`;
@@ -4799,10 +5372,11 @@ function aNilaiSw(){
   const kl=kelasList();
   if(kl.indexOf(S.nf)<0)S.nf=kl[0]||'';
   const list=SW.filter(s=>s.k===S.nf);
+  const tanpa=SW.filter(s=>!String(s.nim||'').trim()).length;
   return`<div class="card"><div class="bt" style="flex-wrap:wrap"><h3>Daftar santri</h3><div class="row">`+
   `<select class="in" style="width:auto" aria-label="Kelas" onchange="S.nf=this.value;render(true)">${kl.map(k=>`<option ${k===S.nf?'selected':''}>${esc(k)}</option>`).join('')||'<option value="">(belum ada kelas)</option>'}</select>`+
-  `<button class="btn ghost" onclick="swPdfM()">Unduh PDF</button><button class="btn ghost" onclick="impSw()">Impor santri</button>${S.nf?'<button class="btn ghost" style="color:var(--er)" onclick="delKls()">Hapus kelas</button>':''}</div></div>`+
-  lwrap(list.map(s=>lcard({t:esc(s.n),s:'Kelas '+esc(s.k)+' · NISN '+(s.nisn?esc(s.nisn):'<span style="color:var(--er)">belum diisi</span>'),a:ib('',`editSw('${s.id}')`,'edit','Ubah santri')+ib('del',`delSw('${s.id}')`,'trash','Hapus santri')})),'Belum ada santri. Klik Impor santri.')+`</div>`;
+  `<button class="btn ghost" onclick="nimMassalM()">Buat NIM massal${tanpa?` (${tanpa})`:''}</button><button class="btn ghost" onclick="swPdfM()">Unduh PDF</button><button class="btn ghost" onclick="impSw()">Impor santri</button>${S.nf?'<button class="btn ghost" style="color:var(--er)" onclick="delKls()">Hapus kelas</button>':''}</div></div>`+
+  lwrap(list.map(s=>lcard({t:esc(s.n),s:'Kelas '+esc(s.k)+' · NIM '+(s.nim?esc(s.nim):'<span style="color:var(--er)">belum diisi</span>')+(s.kmr?' · Kamar '+esc(s.kmr):''),a:ib('',`bioSw('${s.id}')`,'idcard','Biodata santri')+ib('',`editSw('${s.id}')`,'edit','Ubah santri')+ib('del',`delSw('${s.id}')`,'trash','Hapus santri')})),'Belum ada santri. Klik Impor santri.')+`</div>`;
 }
 /* Unduh daftar santri (PDF potret A4): satu atau beberapa kelas, tiap kelas mulai di halaman baru */
 function swPdfM(){
@@ -4828,7 +5402,7 @@ function swPdf(kls,ket){
   const doc=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
   const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
   const widths=ket?[12,36,92,50]:[12,40,138];
-  const head=ket?['No','NISN','Nama Santri','Keterangan']:['No','NISN','Nama Santri'];
+  const head=ket?['No','NIM','Nama Santri','Keterangan']:['No','NIM','Nama Santri'];
   const cs={};widths.forEach((w,i)=>{cs[i]={cellWidth:w};});
   cs[0].halign='center';cs[1].halign='center';
   grp.forEach((g,gi)=>{
@@ -4840,7 +5414,7 @@ function swPdf(kls,ket){
     doc.text('Kelas '+g.k+' \u00b7 '+g.l.length+' santri',W/2,y,{align:'center'});
     doc.setTextColor(0,0,0);
     doc.autoTable({startY:y+5,head:[head],
-      body:g.l.map((s,i)=>ket?[i+1,s.nisn||'-',s.n,'']:[i+1,s.nisn||'-',s.n]),
+      body:g.l.map((s,i)=>ket?[i+1,s.nim||'-',s.n,'']:[i+1,s.nim||'-',s.n]),
       theme:'grid',margin:{left:10,right:10,top:12,bottom:16},
       styles:{font:'times',fontSize:10.5,cellPadding:{top:1.6,bottom:1.6,left:2.5,right:2.5},overflow:'linebreak',valign:'middle',lineColor:[150,150,150],lineWidth:.2,textColor:[0,0,0],minCellHeight:7},
       headStyles:{font:'times',fontStyle:'bold',fillColor:[230,230,230],textColor:[0,0,0],halign:'center',valign:'middle'},
@@ -5355,12 +5929,12 @@ let SWX=[];
 function impSw(){
   SWX=[];
   modal('Impor santri',
-    `<p class="mu">Lewat Excel: kolom A = <b>Nama Lengkap</b>, kolom B = <b>Kelas</b>, kolom C = <b>NISN</b> (opsional, tapi wajib bila wali murid ingin masuk dengan NISN). Boleh banyak kelas dalam satu file (maks. 2000 baris).</p>`+
+    `<p class="mu">Lewat Excel: kolom A = <b>Nama Lengkap</b>, kolom B = <b>Kelas</b>, kolom C = <b>NIM</b> (opsional, tapi wajib bila wali murid ingin masuk dengan NIM). Boleh banyak kelas dalam satu file (maks. 2000 baris).</p>`+
     `<div class="row" style="margin-top:8px"><button class="btn ghost sm" onclick="tplSantriX()">Unduh template Excel</button><button class="btn ghost sm" onclick="$('xs').click()">Unggah Excel</button><input id="xs" type="file" accept=".xlsx,.xls" hidden onchange="upSantriX(this)"></div>`+
     `<div id="swx-info" class="note" hidden></div>`+
     `<h4>Atau ketik manual (satu kelas)</h4>`+
     `<label for="sk">Kelas</label><input id="sk" class="in" list="kls" value="${esc(S.nf)}" placeholder="Contoh: 7A"><datalist id="kls">${kelasList().map(k=>`<option value="${esc(k)}">`).join('')}</datalist>`+
-    `<label for="si">Nama santri (satu santri per baris, NISN opsional)</label><textarea id="si" class="in" rows="6" placeholder="Ahmad Fauzi|0091234567&#10;Siti Aisyah|0091234568&#10;Muhammad Rizki"></textarea><p class="mu">Format tiap baris: <b>Nama</b> atau <b>Nama|NISN</b>. NISN duplikat akan dilewati.</p>`,
+    `<label for="si">Nama santri (satu santri per baris, NIM opsional)</label><textarea id="si" class="in" rows="6" placeholder="Ahmad Fauzi|0091234567&#10;Siti Aisyah|0091234568&#10;Muhammad Rizki"></textarea><p class="mu">Format tiap baris: <b>Nama</b> atau <b>Nama|NIM</b>. NIM duplikat akan dilewati.</p>`,
   [CANCEL,{t:'Impor',c:'pri',f:()=>{
     const done=(r,k)=>{const i=(r&&r.info)||{};toast(`${i.n||0} santri ditambahkan, ${i.skip||0} dilewati`,'ok');if(k)S.nf=k;render(true);};
     if(SWX.length){
@@ -5375,7 +5949,7 @@ function impSw(){
 }
 function tplSantriX(){
   if(needX())return;
-  const ws=XLSX.utils.aoa_to_sheet([['Nama Lengkap','Kelas','NISN'],['Ahmad Fauzi','7A','0091234567'],['Siti Aisyah','7A','0091234568'],['Muhammad Rizki','7B','']]);
+  const ws=XLSX.utils.aoa_to_sheet([['Nama Lengkap','Kelas','NIM'],['Ahmad Fauzi','7A','0091234567'],['Siti Aisyah','7A','0091234568'],['Muhammad Rizki','7B','']]);
   ws['!cols']=[{wch:40},{wch:12},{wch:16}];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Santri');XLSX.writeFile(wb,'template-impor-santri.xlsx');
 }
@@ -5384,25 +5958,47 @@ function upSantriX(inp){
     const r=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
     const items=[];
     r.forEach((x,i)=>{
-      const n=String(x[0]||'').trim(),k=String(x[1]||'').trim(),nisn=String(x[2]==null?'':x[2]).trim();
+      const n=String(x[0]||'').trim(),k=String(x[1]||'').trim(),nim=String(x[2]==null?'':x[2]).trim();
       if(i===0&&/nama/i.test(n)&&/kelas/i.test(k))return;
-      if(nisn)nisn=nisn.replace(/\.0$/,'');
-      if(n.length>=3&&k)items.push({n,k,nisn});
+      if(nim)nim=nim.replace(/\.0$/,'');
+      if(n.length>=3&&k)items.push({n,k,nim});
     });
     SWX=items.slice(0,2000);
     const el=$('swx-info');if(!el)return;
-    const kls=[...new Set(SWX.map(x=>x.k))],dgn=SWX.filter(x=>x.nisn).length;
+    const kls=[...new Set(SWX.map(x=>x.k))],dgn=SWX.filter(x=>x.nim).length;
     el.hidden=false;
-    el.textContent=SWX.length?`${SWX.length} santri terbaca dari ${kls.length} kelas (${kls.slice(0,8).join(', ')}${kls.length>8?', …':''}), ${dgn} dengan NISN. Klik Impor untuk menyimpan.`:'Tidak ada baris valid. Pastikan kolom A = Nama Lengkap dan kolom B = Kelas.';
+    el.textContent=SWX.length?`${SWX.length} santri terbaca dari ${kls.length} kelas (${kls.slice(0,8).join(', ')}${kls.length>8?', …':''}), ${dgn} dengan NIM. Klik Impor untuk menyimpan.`:'Tidak ada baris valid. Pastikan kolom A = Nama Lengkap dan kolom B = Kelas.';
   });
 }
+/* NIM massal: isi otomatis NIM santri yang belum punya (urut kelas lalu nama, format YY+4 digit) */
+function nimMassalM(){
+  const kos=SW.filter(s=>!String(s.nim||'').trim());
+  if(!kos.length)return toast('Semua santri sudah punya NIM','er');
+  const yy=String(today()).slice(2,4);
+  confirmM('Buat NIM massal',`${kos.length} santri belum punya NIM dan akan diisi otomatis — diurutkan per kelas lalu nama, format 2 digit tahun + nomor urut (contoh ${yy}0001). NIM yang sudah ada tidak diubah. Lanjutkan?`,()=>
+    rpc('nimMassal',{}).then(r=>{
+      const i=(r&&r.info)||{};
+      if(!i.n)return toast('Tidak ada NIM yang dibuat','er');
+      toast(i.n+' NIM dibuat otomatis','ok');
+      render(true);
+      modal('NIM massal selesai',`<p class="mu" style="margin:0">${i.n} NIM dibuat dari ${i.total} santri. Contoh:</p><ul class="mu" style="margin:8px 0 0">${(i.contoh||[]).map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`,[{t:'Tutup',c:'ghost',f:()=>closeM()}]);
+    }).catch(e=>toast(e.message,'er')));
+}
+/* isian biodata bersama (santri & ustadz): tempat/tanggal lahir, alamat, media sosial */
+const bioFields=v=>`<label for="bio-tl">Tempat lahir</label><input id="bio-tl" class="in" maxlength="60" value="${esc((v&&v.tl)||'')}" placeholder="Contoh: Sidaraja">`+
+  `<label for="bio-tg">Tanggal lahir</label><input type="date" id="bio-tg" class="in" value="${esc((v&&v.tg)||'')}">`+
+  `<label for="bio-al">Alamat</label><input id="bio-al" class="in" maxlength="200" value="${esc((v&&v.al)||'')}" placeholder="Kota / alamat singkat">`;
+const bioRead=()=>({tl:($('bio-tl')||{}).value!==undefined?($('bio-tl')||{value:''}).value.trim():'',tg:($('bio-tg')||{value:''}).value,al:($('bio-al')||{value:''}).value.trim(),kmr:($('bio-kmr')||{value:''}).value.trim(),ms:($('bio-ms')||{value:''}).value.trim(),jb:($('bio-jb')||{value:''}).value.trim(),rw:($('bio-rw')||{value:''}).value.trim(),wa:($('bio-wa')||{value:''}).value.trim()});
 function editSw(id){
   const s=SW.find(x=>x.id===id);if(!s)return;
-  modal('Ubah santri',`<label for="en">Nama</label><input id="en" class="in" value="${esc(s.n)}"><label for="ek">Kelas</label><input id="ek" class="in" value="${esc(s.k)}"><label for="en2">NISN</label><input id="en2" class="in" value="${esc(s.nisn||'')}" inputmode="numeric" placeholder="NISN anak (dipakai wali murid untuk masuk)">`,
+  modal('Ubah santri',`<label for="en">Nama</label><input id="en" class="in" value="${esc(s.n)}"><label for="ek">Kelas</label><input id="ek" class="in" value="${esc(s.k)}"><label for="en2">NIM</label><input id="en2" class="in" value="${esc(s.nim||'')}" inputmode="numeric" placeholder="NIM anak (dipakai wali murid untuk masuk)">`+
+    bioFields(s)+
+    `<label for="bio-kmr">Kamar</label><input id="bio-kmr" class="in" maxlength="40" value="${esc(s.kmr||'')}" placeholder="Contoh: Kamar Al-Faruq / 7A">`+
+    `<label for="bio-ms">Media sosial (opsional)</label><input id="bio-ms" class="in" maxlength="120" value="${esc(s.ms||'')}" placeholder="Instagram / TikTok / dll.">`,
   [CANCEL,{t:'Simpan',c:'pri',f:()=>{
-    const n=$('en').value.trim(),k=$('ek').value.trim(),nisn=$('en2').value.trim();
+    const n=$('en').value.trim(),k=$('ek').value.trim(),nim=$('en2').value.trim();
     if(!n||!k)return toast('Nama dan kelas wajib diisi','er');
-    closeM();run('saveSantri',{id,n,k,nisn},'Data santri tersimpan');
+    closeM();run('saveSantri',Object.assign({id,n,k,nim},bioRead()),'Data santri tersimpan');
   }}]);
 }
 function delSw(id){
@@ -5413,6 +6009,118 @@ function delKls(){
   const k=S.nf;if(!k)return;
   const n=SW.filter(s=>s.k===k).length;
   confirmM('Hapus kelas',`Semua ${n} santri kelas ${k} beserta seluruh nilainya akan dihapus permanen. Lanjutkan?`,()=>run('delKelas',{k},r=>'Kelas dihapus ('+((r.info&&r.info.n)||0)+' santri)',()=>{S.nf='';}));
+}
+
+/* ===== Biodata santri & ustadz: foto profil 3x4 + isian sesuai format BIODATA SANTRI / BIODATA USTADZ ===== */
+let FOTOC={};
+function bioCanFoto(){const r=S.user.r;return r==='ADMIN'||r==='KURIKULUM'||r==='TU';}
+function bioFoto(uid,cb){
+  if(FOTOC[uid]!==undefined)return cb(FOTOC[uid]);
+  rpc('bioFotoGet',{uid}).then(r=>{FOTOC[uid]=(r.info&&r.info.foto)||'';cb(FOTOC[uid]);}).catch(()=>cb(''));
+}
+function bioFotoSet(uid,d){
+  FOTOC[uid]=d||'';
+  const im=$('bio-foto'),ph=$('bio-fph');if(!im||!ph)return;
+  if(d){im.src=d;im.hidden=false;ph.hidden=true;}else{im.hidden=true;ph.hidden=false;}
+}
+/* foto biodata dipotong rasio 3x4 (fotografis pas foto), dikecilkan, disimpan sebagai JPEG */
+function bioFotoPilih(inp,uid){
+  const f=inp.files&&inp.files[0];inp.value='';
+  if(!f)return;
+  if(!/^image\//.test(f.type))return toast('Pilih file gambar (JPG/PNG)','er');
+  if(f.size>15*1024*1024)return toast('Ukuran file terlalu besar','er');
+  const url=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{
+    const W=300,H=400,c=document.createElement('canvas');c.width=W;c.height=H;
+    const ar=3/4;let sw,sh;
+    if(im.width/im.height>ar){sh=im.height;sw=im.height*ar;}else{sw=im.width;sh=im.width/ar;}
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
+    x.drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,0,0,W,H);
+    URL.revokeObjectURL(url);
+    let q=.85,d=c.toDataURL('image/jpeg',q);
+    while(d.length>110000&&q>.4){q-=.1;d=c.toDataURL('image/jpeg',q);}
+    if(d.length>110000)return toast('Foto terlalu besar, pilih foto lain','er');
+    rpc('fotoSimpan',{foto:d,uid}).then(()=>{bioFotoSet(uid,d);toast('Foto biodata diperbarui','ok');}).catch(e=>toast(e.message,'er'));
+  };
+  im.onerror=()=>{URL.revokeObjectURL(url);toast('Gambar tidak dapat dibaca','er');};
+  im.src=url;
+}
+function bioFotoHapus(uid){
+  confirmM('Hapus foto biodata','Foto profil pada biodata ini akan dihapus. Lanjutkan?',()=>{
+    rpc('fotoSimpan',{foto:'',uid}).then(()=>{bioFotoSet(uid,'');toast('Foto dihapus','ok');}).catch(e=>toast(e.message,'er'));
+  });
+}
+/* kotak foto 3x4: foto bila sudah ada, jika tidak placeholder "Tempel Foto Profil 3x4 di Sini" */
+const bioFotoHtml=(uid,canFoto)=>`<div class="bio-fw">`+
+  (canFoto?`<input type="file" id="bio-file" accept="image/*" hidden onchange="bioFotoPilih(this,'${esc(uid)}')">`:'')+
+  `<div class="bio-fbox" ${canFoto?`role="button" tabindex="0" onclick="$('bio-file').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();$('bio-file').click();}" title="Klik untuk unggah foto 3x4"`:''}>`+
+  `<img id="bio-foto" alt="Foto profil" hidden><div id="bio-fph" class="bio-fph">Tempel Foto Profil 3x4 di Sini${canFoto?'<div class="bio-fph2">Klik kotak ini untuk mengunggah</div>':''}</div></div>`+
+  (canFoto?`<button type="button" class="btn ghost sm" onclick="bioFotoHapus('${esc(uid)}')">Hapus foto</button>`:'')+`</div>`;
+/* butir biodata: butir yang belum diisi tetap tampil agar format biodata lengkap */
+const bioRow=(l,v)=>`<div class="bio-r"><b>${esc(l)}</b><div>${v?esc(v):'<span class="mu">-</span>'}</div></div>`;
+const bioCard=(judul,rows,fotoHtml,sub)=>`<div class="bio"><div class="bio-t">${esc(judul)}</div>${sub?`<div class="bio-sub">${sub}</div>`:''}${fotoHtml}<div class="bio-l">${rows}</div></div>`;
+const bioTglL=t=>{const s=String(t||'');return /^\d{4}-\d{2}-\d{2}$/.test(s)?tglL(s):s;};
+const bioTTL=x=>[x.tl,x.tg?bioTglL(x.tg):''].filter(Boolean).join(', ');
+function bioSw(id){
+  const s=SW.find(x=>x.id===id);if(!s)return;
+  modal('Biodata santri',
+    bioCard('BIODATA SANTRI',
+      bioRow('Nama',s.n)+bioRow('NIM',s.nim)+bioRow('Tempat, Tanggal Lahir',bioTTL(s))+bioRow('Alamat',s.al)+bioRow('Kamar',s.kmr)+bioRow('Media Sosial (opsional)',s.ms),
+      bioFotoHtml(id,bioCanFoto()),
+      `Kelas ${esc(s.k||'-')}${s.kmr?' · Kamar '+esc(s.kmr):''}`),
+    [CANCEL,{t:'Ubah data',c:'ghost',f:()=>{closeM();editSw(id);}},{t:'Unduh PDF',c:'pri',f:()=>bioPdf('sw',id)}],false,true);
+  bioFoto(id,d=>bioFotoSet(id,d));
+}
+function bioUst(id){
+  const g=G.find(x=>x.id===id);if(!g)return;
+  modal('Biodata ustadz',
+    bioCard('BIODATA USTADZ',
+      bioRow('Nama',g.n)+bioRow('Tempat, Tanggal Lahir',bioTTL(g))+bioRow('Alamat',g.al)+bioRow('Jabatan',g.jb)+bioRow('Riwayat Pesantren',g.rw)+bioRow('No. WhatsApp',g.wa)+bioRow('Media Sosial (opsional)',g.ms),
+      bioFotoHtml(id,S.user.r==='ADMIN'),
+      `Username ${esc(g.u||'-')}${g.wk?' · Wali kelas '+esc(kbLabel(g.wk)):''}`),
+    [CANCEL,{t:'Ubah data',c:'ghost',f:()=>{closeM();uModal(id);}},{t:'Unduh PDF',c:'pri',f:()=>bioPdf('ust',id)}],false,true);
+  bioFoto(id,d=>bioFotoSet(id,d));
+}
+/* PDF biodata (A4 potret): kop madrasah, judul, foto 3x4, butir data */
+function bioPdf(kind,id){
+  if(needP(bioPdf,arguments))return;
+  const sw=kind==='sw'?SW.find(x=>x.id===id):null,g=kind==='ust'?G.find(x=>x.id===id):null;
+  const rec=sw||g;if(!rec)return;
+  const rows=kind==='sw'
+    ?[['Nama',sw.n],['NIM',sw.nim],['Tempat, Tanggal Lahir',bioTTL(sw)],['Alamat',sw.al],['Kamar',sw.kmr],['Media Sosial (opsional)',sw.ms]]
+    :[['Nama',g.n],['Tempat, Tanggal Lahir',bioTTL(g)],['Alamat',g.al],['Jabatan',g.jb],['Riwayat Pesantren',g.rw],['No. WhatsApp',g.wa],['Media Sosial (opsional)',g.ms]];
+  const doc=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=doc.internal.pageSize.getWidth();
+  let y=kopPdf(doc,W,10,10)+10;
+  doc.setFont('times','bold');doc.setFontSize(14);doc.setTextColor(0,0,0);
+  doc.text(kind==='sw'?'BIODATA SANTRI':'BIODATA USTADZ',W/2,y,{align:'center'});
+  y+=7;
+  if(kind==='sw'&&sw.k){
+    doc.setFont('times','normal');doc.setFontSize(10.5);doc.setTextColor(71,85,105);
+    doc.text('Kelas '+sw.k+(sw.kmr?' · Kamar '+sw.kmr:''),W/2,y,{align:'center'});
+    doc.setTextColor(0,0,0);y+=4;
+  }
+  y+=4;
+  const foto=FOTOC[id],fx=(W-30)/2;
+  if(foto){try{doc.addImage(foto,'JPEG',fx,y,30,40);}catch(e){}}
+  else{
+    doc.setDrawColor(150,150,150);doc.setLineWidth(.3);doc.rect(fx,y,30,40);
+    doc.setFont('times','italic');doc.setFontSize(7.5);doc.setTextColor(120,120,120);
+    doc.text('Tempel Foto Profil',W/2,y+17.5,{align:'center'});doc.text('3x4 di Sini',W/2,y+22.5,{align:'center'});
+    doc.setTextColor(0,0,0);
+  }
+  y+=48;
+  rows.forEach(r=>{
+    doc.setFont('times','bold');doc.setFontSize(11);
+    doc.text(r[0]+' :',25,y);
+    doc.setFont('times','normal');
+    const lines=doc.splitTextToSize(String(r[1]||'-'),W-75-15);
+    doc.text(lines,75,y);
+    y+=lines.length*5.4+3;
+  });
+  const safe=x=>String(x||'').replace(/[\\\/:*?"<>|]+/g,'-').trim();
+  doc.save('biodata-'+(kind==='sw'?'santri':'ustadz')+'-'+safe(rec.n)+'.pdf');
+  toast('PDF biodata diunduh','ok');
 }
 
 let MPX=[];
@@ -5680,7 +6388,7 @@ function wDash(){
   const hari=Object.keys(jdg).map(Number).sort((a,b)=>a-b);
   const nt=(NT||[]).slice(0,6);
   return halCard()+wQuick()+`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Ringkasan perkembangan anak</h2></div>`+
-  `<div class="card"><div class="row" style="gap:14px;align-items:center;flex-wrap:wrap">${logoPv('')}<div><b style="font-size:1.05rem">${esc(sw.n||'-')}</b><div class="mu mt">Kelas ${esc(sw.k||'-')} · NISN ${esc(sw.nisn||'-')}</div>`+
+  `<div class="card"><div class="row" style="gap:14px;align-items:center;flex-wrap:wrap">${logoPv('')}<div><b style="font-size:1.05rem">${esc(sw.n||'-')}</b><div class="mu mt">Kelas ${esc(sw.k||'-')} · NIM ${esc(sw.nim||'-')}</div>`+
     `</div></div>`+
     `<div class="stats mt">${stats.map(x=>`<div class="stat ${x.k}"><b>${x.v}</b><span>${esc(x.l)}</span>${x.s?`<div class="mu" style="font-size:.72rem">${esc(x.s)}</div>`:''}</div>`).join('')}</div></div>`+
   wpfLine(d)+
@@ -6527,5 +7235,183 @@ label.tm-cu{display:inline-flex;align-items:center;gap:8px;margin:0;padding:3px 
 @supports not ((backdrop-filter:blur(4px)) or (-webkit-backdrop-filter:blur(4px))){
   .hero,.atm-card,.pf-c{background:rgba(255,255,255,.88)}}
 </style>
+<style id="glass-final">
+/* ===== Update tampilan: Quick Menu kotak-rounded + glassmorphism, judul hitam, semua card & tombol putih -> glass ===== */
+
+/* --- 1. Quick Menu: ikon kotak dengan sudut membulat, gambar ikon sedikit lebih besar, glass --- */
+.sh-q .sh-qi{
+  width:56px;height:56px;border-radius:16px;font-size:1.45rem;color:var(--pr);
+  background:linear-gradient(135deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.22) 55%,rgba(255,255,255,.40) 100%),color-mix(in srgb,var(--pr) 8%,transparent);
+  border:1px solid rgba(255,255,255,.75);
+  -webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);
+  box-shadow:0 8px 22px -10px var(--pr-sh),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.25)}
+.sh-qi i.fi{font-size:1.45rem}
+.sh-qb{top:-6px;right:-6px}
+.sh-qg.open .sh-more .sh-qi{background:linear-gradient(135deg,rgba(255,255,255,.85),rgba(255,255,255,.5)),color-mix(in srgb,var(--pr) 14%,transparent);color:var(--pr)}
+.sh-q.sh-out .sh-qi{
+  color:var(--er,#dc2626);
+  background:linear-gradient(135deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.22) 55%,rgba(255,255,255,.40) 100%),color-mix(in srgb,var(--er,#dc2626) 12%,transparent);
+  box-shadow:0 8px 22px -10px var(--er,#dc2626),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.25)}
+
+/* --- 2. Judul "Quick Menu" & "Progress Graph" selalu hitam --- */
+.sh-h{color:#000!important}
+
+/* --- 3. Semua card putih -> glassmorphism (mengganti card putih solid) --- */
+:root{
+  --gc-bg:rgba(255,255,255,.22);
+  --gc-bg-in:rgba(255,255,255,.45);
+  --gc-bd:rgba(255,255,255,.65);
+  --gc-blur:blur(22px) saturate(180%);
+  --gc-sh:0 8px 32px rgba(15,23,42,.10);
+  --gc-hi:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.25);
+  --gc-sheen:linear-gradient(135deg,rgba(255,255,255,.46) 0%,rgba(255,255,255,.18) 50%,rgba(255,255,255,.30) 100%);
+}
+.card.sum{background:var(--gc-sheen),var(--gc-bg)}
+/* card di dalam card / tabel: kaca tipis tanpa blur ganda */
+.card .tw,.card .mcard,.card .stat,.card .hsc,.card .spk-c,.card .ru-c,.card .nt-a,.card .nt-i,.card .jdm .jr,.acc .tw,.acc .mcard,.acc .card,.tw .mcard{
+  background:rgba(255,255,255,.42);-webkit-backdrop-filter:none;backdrop-filter:none;border-color:rgba(255,255,255,.7)}
+.card .tw,.acc .tw{background:transparent;border-color:transparent}
+.kpb>div:last-child{background:rgba(255,255,255,.55)}
+
+/* --- 4. Semua tombol putih -> glassmorphism --- */
+.btn.ghost,.card .btn.ghost,.mcard .btn.ghost,.acc .btn.ghost,
+.ujcap .cap:not(.on),.about .ab-rl-b:not(.on),
+.tm-tn,.tm-gs,label.tm-cu,.lmt-b.on,.sh-hl-y,.wa-o,.pwa-btn,#bnav .fab-l,#bnav .fab-c{
+  background:linear-gradient(135deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,.20) 55%,rgba(255,255,255,.38) 100%);
+  border:1px solid rgba(255,255,255,.75);
+  -webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);
+  box-shadow:0 4px 14px -8px rgba(15,23,42,.22),inset 0 1px 0 rgba(255,255,255,.9)}
+.btn.ghost:hover,.card .btn.ghost:hover,.mcard .btn.ghost:hover,.acc .btn.ghost:hover,
+.ujcap .cap:not(.on):hover,.about .ab-rl-b:not(.on):hover,.tm-tn:hover,.tm-gs:hover,.pwa-btn:hover,.wa-o:hover{
+  background:linear-gradient(135deg,rgba(255,255,255,.75) 0%,rgba(255,255,255,.40) 55%,rgba(255,255,255,.55) 100%)}
+.tm-tn.on,.tm-gs.on,.tm-cu.on{border-color:var(--pr)}
+
+@supports not ((backdrop-filter:blur(4px)) or (-webkit-backdrop-filter:blur(4px))){
+  .sh-q .sh-qi{background:rgba(255,255,255,.9)}
+  .btn.ghost,.ujcap .cap:not(.on),.about .ab-rl-b:not(.on),.tm-tn,.tm-gs,label.tm-cu,.lmt-b.on,.sh-hl-y,.wa-o,.pwa-btn{background:rgba(255,255,255,.9)}
+}
+</style>
+<style id="glass-contrast">
+/* ===== Logo murni (tanpa pembungkus kotak) + shadow & kontras card kaca (diatur lewat --gx: 0..1) ===== */
+
+/* --- Logo: tampil apa adanya, hanya diberi shadow tipis --- */
+.lg img{border-radius:0;object-fit:contain;background:none}
+.lg:has(>img){filter:drop-shadow(0 2px 4px rgba(15,23,42,.30))}
+.cfg-logo{background:transparent;border:0;border-radius:0;overflow:visible}
+.cfg-logo img{filter:drop-shadow(0 2px 4px rgba(15,23,42,.30))}
+
+/* --- Kontras & shadow card kaca --- */
+:root{
+  --gx:.5;
+  --gx-sh:0 calc(6px + var(--gx)*10px) calc(20px + var(--gx)*28px) -6px rgba(15,23,42,calc(.08 + var(--gx)*.30)),0 1px 2px rgba(15,23,42,calc(var(--gx)*.14));
+  --gx-sh-s:0 calc(4px + var(--gx)*6px) calc(12px + var(--gx)*16px) -6px rgba(15,23,42,calc(.10 + var(--gx)*.26));
+  --gx-ed:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 1px rgba(15,23,42,calc(var(--gx)*.07));
+  --gx-bd:rgba(255,255,255,calc(.45 + var(--gx)*.40));
+  --gx-bl:blur(22px) saturate(180%) contrast(calc(1 + var(--gx)*.12));
+  --gc-bg:rgba(255,255,255,calc(.10 + var(--gx)*.24));
+  --gc-bd:var(--gx-bd);
+  --gc-blur:var(--gx-bl);
+  --gc-sh:var(--gx-sh);
+  --gc-hi:var(--gx-ed);
+  --mu:color-mix(in srgb,#334155 calc(var(--gx)*70%),#64748b);
+}
+.hero,.atm-card,.pf-c{border-color:var(--gx-bd);box-shadow:var(--gx-sh),var(--gx-ed);
+  -webkit-backdrop-filter:var(--gx-bl);backdrop-filter:var(--gx-bl)}
+.pf-c:hover{box-shadow:var(--gx-sh),var(--gx-ed)}
+.sh-q .sh-qi{border-color:var(--gx-bd);box-shadow:var(--gx-sh-s),var(--gx-ed)}
+.sh-q.sh-out .sh-qi{box-shadow:var(--gx-sh-s),var(--gx-ed)}
+/* card di dalam card ikut bergaris & berbayang halus */
+.card .tw,.card .mcard,.card .stat,.card .hsc,.card .spk-c,.card .ru-c,.card .nt-a,.card .nt-i,.card .jdm .jr,.acc .mcard,.acc .card,.tw .mcard{
+  border-color:rgba(15,23,42,calc(.05 + var(--gx)*.07));
+  box-shadow:0 2px calc(4px + var(--gx)*8px) -2px rgba(15,23,42,calc(var(--gx)*.18))}
+.card .tw,.acc .tw{border-color:transparent;box-shadow:none}
+
+/* --- Kontrol di Pengaturan --- */
+.kt-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.kt-row input[type=range]{flex:1 1 180px;min-width:140px;accent-color:var(--pr);cursor:pointer}
+.kt-nw{display:inline-flex;align-items:center;gap:6px;flex:none}
+.kt-nw .in{width:76px;padding:8px 10px;text-align:center}
+.kt-nw b{font-size:.9rem}
+
+/* --- Biodata santri & ustadz (popup: foto 3x4 + butir data) --- */
+.bio{max-width:520px;margin:0 auto}
+.bio-t{font-weight:800;font-size:1.06rem;text-align:center;letter-spacing:.05em;color:var(--pr)}
+.bio-sub{text-align:center;color:var(--mu);font-size:.82rem;margin-top:2px}
+.bio-fw{display:flex;flex-direction:column;align-items:center;gap:8px;margin:14px 0 4px}
+.bio-fbox{width:105px;height:140px;border:2px dashed color-mix(in srgb,var(--pr) 35%,#94a3b8);border-radius:10px;background:color-mix(in srgb,var(--pr) 5%,#ffffff);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.bio-fbox[role=button]{cursor:pointer}
+.bio-fbox[role=button]:hover,.bio-fbox[role=button]:focus-visible{border-color:var(--pr);outline:none}
+.bio-fbox img{width:100%;height:100%;object-fit:cover}
+.bio-fph{font-size:.72rem;color:var(--mu);text-align:center;padding:10px;font-weight:600}
+.bio-fph2{font-weight:500;margin-top:4px;font-size:.68rem;opacity:.85}
+.bio-l{margin-top:14px}
+.bio-r{display:flex;gap:10px;padding:9px 2px;border-bottom:1px dashed var(--bd);align-items:baseline}
+.bio-r:last-child{border-bottom:0}
+.bio-r b{flex:0 0 150px;font-size:.83rem;color:var(--mu);font-weight:600}
+.bio-r div{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+@media (max-width:420px){.bio-r b{flex-basis:118px}}
+</style>
+<style id="backdrop-ui">
+/* ===== Backdrop / canvas aplikasi: lapisan gambar di bawah semua konten ===== */
+#appbg{position:fixed;inset:0;z-index:-1;pointer-events:none;background-repeat:repeat;background-position:center;background-attachment:fixed}
+#appbg::after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--tint,#F8FAFC) 58%,transparent)}
+/* Pilihan backdrop di kartu Tampilan & Warna */
+.tm-bds{display:flex;flex-wrap:wrap;gap:10px}
+.tm-bd{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border-radius:14px;border:1px solid var(--bd);background:var(--card);cursor:pointer;font:inherit;font-size:.74rem;font-weight:600;color:var(--tx);min-width:86px;transition:border-color .15s,box-shadow .15s,transform .15s}
+.tm-bd:hover{transform:translateY(-2px);box-shadow:0 8px 18px -10px rgba(15,23,42,.35)}
+.tm-bd.on{border-color:var(--pr);box-shadow:0 0 0 2px color-mix(in srgb,var(--pr) 30%,transparent)}
+.tm-bd .tm-bdp{width:72px;height:52px;border-radius:9px;background-color:var(--tint,#F8FAFC);background-size:72px 72px;background-position:center;border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:1.1rem;color:var(--mu)}
+.tm-bd .tm-bdp img{width:100%;height:100%;object-fit:cover}
+.tm-bd-c .tm-bdp{background-size:cover}
+</style>
+<script id="kontras-ui">
+(function(){
+'use strict';
+var DEF=50;
+function $(i){return document.getElementById(i);}
+function cur(){try{return ErTheme.get().kontras;}catch(e){return DEF;}}
+function lbl(v){return v<20?'Sangat lembut':v<45?'Lembut':v<65?'Seimbang (bawaan)':v<85?'Tegas':'Sangat tegas';}
+function sync(v){
+  var r=$('kt-r'),n=$('kt-n'),l=$('kt-l');
+  if(r&&document.activeElement!==r)r.value=v;
+  if(n&&document.activeElement!==n)n.value=v;
+  if(l)l.textContent='Tingkat '+v+'% \u2014 '+lbl(v)+'. Mengatur ketegasan garis tepi, bayangan, dan kontras kaca pada semua card.';
+}
+function set(v){
+  if(v===''||v===null)return;
+  v=Math.round(Number(v));if(isNaN(v))return;
+  v=Math.max(0,Math.min(100,v));
+  try{ErTheme.pick('kontras',v);}catch(e){document.documentElement.style.setProperty('--gx',(v/100).toFixed(2));}
+  sync(v);
+}
+function reset(){set(DEF);var n=$('kt-n');if(n)n.value=DEF;var r=$('kt-r');if(r)r.value=DEF;}
+function html(){
+  var v=cur();
+  return '<div class="tm-h" id="tm-h4">Kontras &amp; bayangan card kaca</div>'+
+    '<div class="kt-row" role="group" aria-labelledby="tm-h4">'+
+    '<input type="range" id="kt-r" min="0" max="100" step="1" value="'+v+'" aria-label="Tingkat kontras card kaca" oninput="ErKontras.set(this.value)">'+
+    '<span class="kt-nw"><input type="number" class="in" id="kt-n" min="0" max="100" step="1" value="'+v+'" inputmode="numeric" aria-label="Nilai kontras 0 sampai 100" oninput="ErKontras.set(this.value)"><b>%</b></span>'+
+    '<button type="button" class="btn ghost sm" onclick="ErKontras.reset()">Setel ulang</button></div>'+
+    '<p class="mu" id="kt-l" style="margin:8px 0 0"></p>'+
+    '<p class="mu" style="margin:2px 0 0;font-size:.72rem">Tersimpan di server bersama tema lain, berlaku untuk semua perangkat. Isi angka 0\u2013100 atau geser slider; perubahan langsung terlihat pada card di halaman.</p>';
+}
+window.ErKontras={set:set,reset:reset,get:cur};
+try{
+  var T=window.ErTheme;
+  if(T&&typeof T.card==='function'){
+    var oc=T.card;
+    T.card=function(){
+      var h=oc.apply(T,arguments),k='<div class="tm-h">Pratinjau</div>',i=h.indexOf(k);
+      h=i>=0?h.slice(0,i)+html()+h.slice(i):h.replace(/<\/div>$/,html()+'</div>');
+      setTimeout(function(){sync(cur());},0);
+      return h;
+    };
+    var orr=T.reset;
+    T.reset=function(){var r=orr.apply(T,arguments);setTimeout(function(){sync(cur());},0);return r;};
+  }
+}catch(e){}
+window.addEventListener('storage',function(ev){if(ev.key==='er-tema-ui'||ev.key==='er-cfg')sync(cur());});
+})();
+</script>
 </body>
 </html>
