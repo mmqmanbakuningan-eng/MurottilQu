@@ -1,7 +1,7 @@
-// Service Worker MurottilQu (v1) - opsional, mempercepat buka ulang & memberi fallback offline.
+// Service Worker MyMMQ (v2) - opsional, mempercepat buka ulang & memberi fallback offline.
 // Halaman: network-first (selalu ambil versi terbaru, cache hanya cadangan saat offline).
 // Library CDN & font: cache-first + perbarui di latar belakang. Permintaan ke Google Apps Script TIDAK pernah di-cache.
-const VER = 'murottilqu-v1';
+const VER = 'mymmq-v2';
 const CDN = ['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', () => self.skipWaiting());
