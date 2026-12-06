@@ -3675,13 +3675,9 @@ function aNaik(){
   if(!PAD)return'<div class="card mu">Data periode belum dimuat.</div>';
   const aktif=PAD.list.find(x=>x.status==='AKTIF'),dr=naikDraft();
   const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Kenaikan kelas</h2></div>`;
-  const info=`<div class="card"><h3>Periode = 6 bulan (semester ganjil &amp; genap)</h3><p class="mu" style="margin:6px 0 0">Kenaikan kelas dicek <b>setiap akhir periode (6 bulan)</b> — berbeda dari sekolah yang menaikkan setiap tahun. Pilih santri mana yang naik kelas, tinggal, pindah, atau keluar. Kelas naik satu angka (contoh 7A &rarr; 8A).</p>`+
-    (aktif?`<p class="mu mt">Periode berjalan: <b>${esc(aktif.nama)}</b> · ${esc(tglL(aktif.mulai))} s.d. ${esc(tglL(aktif.selesai))}</p>`:'<p class="mu mt">Belum ada periode aktif.</p>')+
-    (dr?`<p class="mu">Draf periode berikutnya: <b>${esc(dr.nama)}</b> · ${esc(tglL(dr.mulai))} s.d. ${esc(tglL(dr.selesai))}</p>`:'')+
-    `</div>`;
-  if(!aktif&&!dr)return head+info+`<div class="card mt"><div class="note">Belum ada periode. Buat dulu periode pertama di menu Data master → Daftar periode.</div></div>`;
+  if(!aktif&&!dr)return head+`<div class="card mt"><div class="note">Belum ada periode. Buat dulu periode pertama di menu Data master → Daftar periode.</div></div>`;
   if(!NKD||NKD.key!==(dr?dr.id:'baru'))naikLoad();
-  return head+info+naikEditor();
+  return head+naikEditor();
 }
 function naikSum(){
   let naik=0,tinggal=0,keluar=0;
@@ -3694,7 +3690,6 @@ function naikEditor(){
   const sw=SW.slice().sort((a,b)=>a.k.localeCompare(b.k,'id',{numeric:true})||a.n.localeCompare(b.n));
   const kosong=NKD.kelas.filter(k=>(!k.materi||!k.u)&&SW.some(s=>s.k===k.k)).map(k=>k.k);
   return `<div class="card mt"><h3>Penempatan santri untuk ${esc(NKD.nama)}${NKD.id?' (draf tersimpan)':''}</h3>`+
-    `<p class="mu">Pilih kelas tiap santri untuk periode berikutnya: naik, tinggal, pindah, atau keluar. Gunakan &ldquo;Tandai semua naik kelas&rdquo; lalu ubah santri yang tidak naik.</p>`+
     `<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn ghost sm" onclick="naikSemua()">Tandai semua naik kelas</button><span class="mu" id="naik-sum">${naikSumTxt()}</span>${NKD.id?`<button class="btn pri sm" onclick="naikAktif('${esc(NKD.id)}')">Aktifkan periode ini</button>`:''}</div>`+
     (kosong.length?`<p class="mu mt">Catatan: kelas ${esc(kosong.join(', '))} belum punya materi/ustadz di draf ini — tetap bisa dipakai, tetapi absensi per materi belum tersedia. Atur di menu Data master → Daftar kelas.</p>`:'')+
     `<div class="mcl mt">${sw.map(s=>`<div class="mcard"><div class="mc-h"><div><b>${esc(s.n)}</b><div class="mc-sub">Kelas sekarang: ${esc(s.k||'-')}</div></div><select class="in" aria-label="Kelas ${esc(s.n)}" onchange="naikSet('${esc(s.id)}',this.value)">${opsi(NKD.santri[s.id])}</select></div></div>`).join('')||`<div class="mcard"><span class="mu">Belum ada santri.</span></div>`}</div>`+
