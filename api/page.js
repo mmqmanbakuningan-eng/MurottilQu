@@ -51,7 +51,14 @@ module.exports = async (req, res) => {
     `<meta name="twitter:image" content="${esc(img)}">`
   ].join('\n');
 
+  // Ikon iOS & nama layar utama mengikuti Pengaturan (nama + logo)
+  const hasIco = /^data:image\/(png|jpeg|webp);base64,/.test(cfg.logo || '');
+  const icoVer = hasIco ? crypto.createHash('md5').update(cfg.logo).digest('hex').slice(0, 8) : '';
+  const apple = hasIco ? `${origin}/api/icon?s=180&p=apple&v=${icoVer}` : '/apple-touch-icon.png';
+
   let out = appHtml();
+  out = out.replace(/<link rel="apple-touch-icon"[^>]*>/, () => `<link rel="apple-touch-icon" href="${esc(apple)}">`);
+  out = out.replace(/<meta name="apple-mobile-web-app-title"[^>]*>/, () => `<meta name="apple-mobile-web-app-title" content="${esc(cfg.nama)}">`);
   out = out.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${esc(docTitle)}</title>\n${meta}`);
 
   res.statusCode = 200;
