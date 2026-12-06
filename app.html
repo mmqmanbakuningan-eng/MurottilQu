@@ -935,14 +935,28 @@ html{scroll-behavior:smooth}
 @keyframes splashPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.92);opacity:.75}}
 @media(max-width:860px){.lg{width:calc(var(--lgw,38px)*.9);height:calc(var(--lgw,38px)*.9)}}
 @media(prefers-reduced-motion:reduce){.splash .spin{animation-duration:2.4s}}
-.sq{position:relative;max-width:520px;width:88vw;box-sizing:border-box;text-align:center;margin:0 auto;padding:26px 28px 24px;border:2px solid rgba(var(--pr-rgb,22,163,74),.16);box-shadow:0 0 0 4px color-mix(in srgb,var(--pr) 12%,transparent);border-radius:18px;opacity:0;animation:sqIn .7s ease .1s forwards}
-.sq-t{margin:0;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:1.28rem;line-height:1.6;color:var(--tx)}
-.sq-t::before{content:"“";display:block;font-size:2.6rem;line-height:.7;color:var(--pr);opacity:.55;margin-bottom:6px}
-.sq-s{margin:12px 0 0;font-size:.82rem;font-weight:600;letter-spacing:.02em;color:var(--pr)}
-.sq-s:empty{display:none}
-@keyframes sqIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.sq{animation:none;opacity:1}}
-@media(max-width:480px){.sq-t{font-size:1.12rem}}
+.hsk{display:block;width:100%}
+.hsk .sk{display:block;border-radius:8px;background:linear-gradient(90deg,color-mix(in srgb,var(--pr) 9%,transparent) 25%,color-mix(in srgb,var(--pr) 18%,transparent) 50%,color-mix(in srgb,var(--pr) 9%,transparent) 75%);background-size:200% 100%;animation:hskSh 1.3s ease-in-out infinite}
+@keyframes hskSh{from{background-position:200% 0}to{background-position:-200% 0}}
+.hsk-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;background:var(--grad,var(--pr));border-radius:22px;padding:16px 22px;margin:6px 0 18px;min-height:74px}
+.hsk-wl{display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}
+.hsk-hero .sk{background:rgba(255,255,255,.28);animation:hskPu 1.3s ease-in-out infinite}
+@keyframes hskPu{0%,100%{opacity:1}50%{opacity:.55}}
+.hsk .sk-w{width:92px;height:11px}.hsk .sk-n{width:min(210px,60%);height:18px}
+.hsk .sk-av{flex:none;width:38px;height:38px;border-radius:50%}
+.hsk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin:14px 0}
+.hsk-c,.hsk-card{background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:16px}
+.hsk-c{display:flex;flex-direction:column;gap:8px;min-height:116px}
+.hsk-t{display:flex;align-items:center;gap:10px}
+.hsk .sk-ic{flex:none;width:38px;height:38px;border-radius:12px}
+.hsk .sk-l{flex:1;height:12px}
+.hsk .sk-v{width:46%;height:28px;margin-top:6px}
+.hsk .sk-s{width:68%;height:10px}
+.hsk-card{display:flex;flex-direction:column;gap:12px;margin:14px 0;padding:20px}
+.hsk .sk-h{width:38%;height:16px;margin-bottom:4px}
+.hsk .sk-r{width:100%;height:12px}.hsk .sk-r2{width:72%}
+@media(max-width:560px){.hsk-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.hsk-c{padding:13px;min-height:104px}.hsk-hero{padding:20px 22px;border-radius:24px;margin:4px 0 14px}}
+@media(prefers-reduced-motion:reduce){.hsk .sk,.hsk-hero .sk{animation:none}}
 
 
 .login{padding:30px 24px 24px;margin-top:8vh}
@@ -1445,31 +1459,7 @@ function installApp(){
   <div id="sbft"></div>
 </aside>
 <div id="sbov" onclick="closeSb()"></div>
-<main id="app" class="wrap"><div class="splash"><div class="sq" id="sq" role="status" aria-label="Memuat"><div class="lring" aria-hidden="true"></div><p class="sq-t" id="sq-t"></p><p class="sq-s" id="sq-s"></p></div></div></main><script>
-(function(){
-  var Q=[
-    ["Dan katakanlah, “Ya Tuhanku, tambahkanlah ilmu kepadaku.”","QS. Thaha: 114"],
-    ["Sesungguhnya bersama kesulitan ada kemudahan.","QS. Al-Insyirah: 6"],
-    ["Dan bahwa manusia hanya memperoleh apa yang telah diusahakannya.","QS. An-Najm: 39"],
-    ["Allah mengangkat derajat orang-orang beriman dan orang-orang yang diberi ilmu beberapa derajat.","QS. Al-Mujadilah: 11"],
-    ["Sesungguhnya Allah tidak mengubah keadaan suatu kaum sebelum mereka mengubah keadaan diri mereka sendiri.","QS. Ar-Ra’d: 11"],
-    ["Apabila engkau telah selesai dari satu urusan, tetaplah bekerja keras untuk urusan yang lain.","QS. Al-Insyirah: 7"],
-    ["Siapa bersungguh-sungguh, ia akan berhasil.","Man jadda wajada · Pepatah Arab"],
-    ["Siapa bersabar, ia akan beruntung.","Man shabara zhafira · Pepatah Arab"],
-    ["Siapa berjalan di jalannya, ia akan sampai.","Man saara ‘ala darbi washala · Pepatah Arab"],
-    ["Mengajar bukan sekadar menyampaikan, tetapi menumbuhkan.",""],
-    ["Catatan yang rapi hari ini meringankan langkah esok hari.",""],
-    ["Setiap murid punya waktu mekarnya sendiri; tugas kita menyiramnya dengan sabar.",""],
-    ["Keteladanan ustadz berbicara lebih lantang daripada seribu nasihat.",""],
-    ["Kerja kecil yang dilakukan terus-menerus lebih berharga daripada semangat besar yang sesekali.",""],
-    ["Amanah dijaga bukan karena diawasi, melainkan karena disadari.",""],
-    ["Ilmu yang bermanfaat adalah ilmu yang diamalkan dan diajarkan kembali.",""],
-    ["Disiplin adalah cara paling sederhana untuk mencintai pekerjaan sendiri.",""],
-    ["Ustadz yang terus belajar akan selalu punya sesuatu yang segar untuk diberikan.",""]
-  ],q=Q[Math.floor(Math.random()*Q.length)],t=document.getElementById('sq-t'),c=document.getElementById('sq-s');
-  if(t)t.textContent=q[0];if(c)c.textContent=q[1];
-})();
-</script>
+<main id="app" class="wrap"><div class="hsk" role="status" aria-label="Memuat beranda" aria-busy="true"><div class="hsk-hero"><div class="hsk-wl"><i class="sk sk-w"></i><i class="sk sk-n"></i></div><i class="sk sk-av"></i></div><div class="hsk-grid"><div class="hsk-c"><div class="hsk-t"><i class="sk sk-ic"></i><i class="sk sk-l"></i></div><i class="sk sk-v"></i><i class="sk sk-s"></i></div><div class="hsk-c"><div class="hsk-t"><i class="sk sk-ic"></i><i class="sk sk-l"></i></div><i class="sk sk-v"></i><i class="sk sk-s"></i></div><div class="hsk-c"><div class="hsk-t"><i class="sk sk-ic"></i><i class="sk sk-l"></i></div><i class="sk sk-v"></i><i class="sk sk-s"></i></div><div class="hsk-c"><div class="hsk-t"><i class="sk sk-ic"></i><i class="sk sk-l"></i></div><i class="sk sk-v"></i><i class="sk sk-s"></i></div></div><div class="hsk-card"><i class="sk sk-h"></i><i class="sk sk-r"></i><i class="sk sk-r"></i><i class="sk sk-r sk-r2"></i></div><div class="hsk-card"><i class="sk sk-h"></i><i class="sk sk-r"></i><i class="sk sk-r sk-r2"></i></div></div></main>
 <div id="tbar" hidden><button type="button" id="nmenu" onclick="goHome()" aria-label="Beranda" title="Beranda"></button><span id="tbtn" aria-hidden="true"></span><button type="button" id="nbell" onclick="ntOpen()" aria-label="Notifikasi"></button><button type="button" id="nakun" onclick="go('aboutme')" aria-label="About Me" title="About Me"></button><button type="button" id="nout" onclick="logout()" aria-label="Keluar" title="Keluar"></button></div>
 <div id="mbn-scrim" onclick="mbnMore(false)"></div>
 <div id="mbn-sheet" role="dialog" aria-label="Menu lainnya"></div>
@@ -3824,7 +3814,7 @@ function lnCard(o){
   const sel=`<div class="ln-f"><label class="ln-l"><span>${esc(o.selLabel)}</span><select class="in" onchange="${o.selFn}('k',this.value)" aria-label="${esc(o.selLabel)}">${o.opts.map(x=>`<option value="${x[0]}"${x[0]===o.sel?' selected':''}>${esc(x[1])}</option>`).join('')}</select></label><label class="ln-l"><span>Rentang waktu</span><select class="in" onchange="${o.selFn}('r',this.value)" aria-label="Pilih rentang waktu">${[3,6,12].map(n=>`<option value="${n}"${n===o.rng?' selected':''}>${n} bulan terakhir</option>`).join('')}</select></label></div>`;
   const head=`<div class="pf-h"><b>${esc(o.title)}</b><span class="mu">${esc(o.lbl)} per bulan (${o.unit})</span></div>`+sel;
   const box=x=>`<div class="pf-c ln-c${o.cls||''}">${head}${x}</div>`;
-  if(o.loading)return box(`<div class="mu ln-e">${lbar('Memuat data…')}</div>`);
+  if(o.loading)return box(`<div class="mu ln-e">Memuat data ...</div>`);
   const ms=o.ms,vals=o.vals;
   if(!vals.some(v=>v!==null))return box(`<div class="mu ln-e">Belum ada data ${esc(o.lbl)} pada rentang waktu ini.</div>`);
   const mob=!window.matchMedia||matchMedia(LN_MOB).matches,n=ms.length,W=mob?320:900,H=mob?200:230,pl=30,pr=14,pt=20,pb=38,iw=W-pl-pr,ih=H-pt-pb,mx=o.max;
@@ -3886,7 +3876,7 @@ function lnMulti(o){
   const hid=LNHID[o.id]||(LNHID[o.id]={}),U=o.unit==='%'?'%':'',fm=v=>String(Math.round(v*10)/10);
   const head=o.head!==undefined?o.head:`<div class="ln-f" style="grid-template-columns:1fr"><label class="ln-l"><span>Rentang waktu</span><select class="in" onchange="${o.rngFn}('r',this.value)" aria-label="Pilih rentang waktu">${[3,6,12].map(n=>`<option value="${n}"${n===o.rng?' selected':''}>${n} bulan terakhir</option>`).join('')}</select></label></div>`;
   const box=x=>`<div class="pf-c ln-c${o.cls||''}">${o.noHead?'':pfHead(o.id,o.title,o.sub)}${pfBody(o.id,head+x)}</div>`;
-  if(o.loading)return box(`<div class="mu ln-e">${lbar('Memuat data…')}</div>`);
+  if(o.loading)return box(`<div class="mu ln-e">Memuat data ...</div>`);
   if(o.err)return box(ccEmpty(/^Belum/.test(o.err)?'fa-chart-simple':'fa-triangle-exclamation',esc(o.err)));
   const all=o.series,ms=o.ms,n=ms.length,vis=all.filter(x=>!hid[x.k]);
   if(!all.some(x=>x.vals.some(v=>v!==null)))return box(ccEmpty('fa-chart-simple','Belum ada data pada rentang waktu ini.'));
@@ -3969,14 +3959,14 @@ function hpfLine(){
   const dd=(lb,fn,opts,cur)=>`<div class="ln-f" style="grid-template-columns:1fr"><label class="ln-l"><span>${lb}</span><select class="in" onchange="hphSet('${fn}',this.value)" aria-label="${lb}">${opts.map(o=>`<option value="${o[0]}"${o[0]===cur?' selected':''}>${esc(o[1])}</option>`).join('')}</select></label></div>`;
   /* per periode (bulan) */
   const row=HPH[HPHM];
-  const b1=row===undefined?`<div class="mu ln-e">${lbar('Memuat data…')}</div>`
+  const b1=row===undefined?`<div class="mu ln-e">Memuat data ...</div>`
     :!row?ccEmpty('fa-chart-simple','Belum ada data pada '+esc(bulanL(HPHM))+'.')
     :hpfBars(c=>hphVal(row,c),'Capaian per tugas/kewajiban, '+bulanL(HPHM));
   const c1=card('hpm','Per periode (bulan)','Capaian tiap tugas/kewajiban pada bulan terpilih (%)',dd('Bulan','m',mo.map(m=>[m,bulanL(m)]),HPHM),b1,row?ccHero('Skor total',hphVal(row,'skor')):'');
   /* per semester: rata-rata capaian bulanan yang ada datanya */
   const rows=sm.ms.map(m=>HPH[m]);
   let b2,h2='';
-  if(rows.some(r=>r===undefined))b2=`<div class="mu ln-e">${lbar('Memuat data…')}</div>`;
+  if(rows.some(r=>r===undefined))b2=`<div class="mu ln-e">Memuat data ...</div>`;
   else{
     const ok=rows.filter(Boolean);
     if(!ok.length)b2=ccEmpty('fa-chart-simple','Belum ada data pada semester '+esc(sm.l)+'.');
@@ -4247,7 +4237,7 @@ function hccRp(n,bare){
 }
 const hccHead=(ic,col,t,sub,k)=>`<div class="hcc-h"><div class="cc-title"><i class="fa-solid ${ic} cc-ic-${col}" aria-hidden="true"></i><b>${t}</b></div><div class="hcc-r"><span class="cc-sub">${esc(sub)}</span><button type="button" class="hcc-go" onclick="event.stopPropagation();kasOpen('${k}')" aria-label="Buka tab ${t} di Cashflow" title="Lihat data ${t}"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button></div></div>`;
 const hccMsg=(ic,m)=>`<div class="cc-empty"><i class="fa-solid ${ic}" aria-hidden="true"></i><span>${m}</span></div>`;
-const hccWait=()=>`<div class="mu ln-e">${lbar('Memuat data…')}</div>`;
+const hccWait=()=>`<div class="mu ln-e">Memuat data ...</div>`;
 /* donat: pengeluaran bulan berjalan per kategori */
 function hccDn(){
   const hd=hccHead('fa-chart-pie','pink','Pengeluaran','Per kategori','keluar');
@@ -5378,7 +5368,7 @@ try{
 }catch(_){}
 function bootErr(m){
   const a=$('app');
-  if(a&&a.querySelector('.splash'))a.innerHTML=`<div class="card" style="margin-top:40px"><h3>Gagal memuat aplikasi</h3><p class="mu mt">${esc(m||'Terjadi kesalahan')}</p><div class="row mt"><button class="btn pri" onclick="location.reload()">Muat ulang</button><button class="btn ghost" onclick="try{localStorage.clear();sessionStorage.clear()}catch(_){};location.reload()">Reset sesi &amp; muat ulang</button></div></div>`;
+  if(a&&a.querySelector('.hsk'))a.innerHTML=`<div class="card" style="margin-top:40px"><h3>Gagal memuat aplikasi</h3><p class="mu mt">${esc(m||'Terjadi kesalahan')}</p><div class="row mt"><button class="btn pri" onclick="location.reload()">Muat ulang</button><button class="btn ghost" onclick="try{localStorage.clear();sessionStorage.clear()}catch(_){};location.reload()">Reset sesi &amp; muat ulang</button></div></div>`;
 }
 window.addEventListener('error',e=>bootErr(e.message));
 window.addEventListener('unhandledrejection',e=>bootErr(e.reason&&e.reason.message||String(e.reason)));
@@ -6365,5 +6355,30 @@ body.pfmt .ov .mc{background:var(--card,#fff)}
   border:1.5px solid color-mix(in srgb,var(--pr) 22%,rgba(15,23,42,.10))}
 .kpb>div:last-child{background:rgba(255,255,255,.80)}
 </style>
+<style id="hero-blur">
+/* Konten yang lewat di bawah header ter-blur sampai tepi atas layar */
+body.hero-bl::after{content:"";position:fixed;left:0;right:0;top:0;height:var(--hbl,84px);z-index:39;pointer-events:none;
+  -webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);
+  background:color-mix(in srgb,var(--bg,#f2f9f6) 28%,transparent);
+  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),transparent)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){body.hero-bl::after{background:color-mix(in srgb,var(--bg,#f2f9f6) 88%,transparent)}}
+</style>
+<script>
+(function(){
+  var rt=document.documentElement,ob=null,cur=null;
+  function upd(){
+    var h=document.querySelector('#app .hero');
+    if(!h){document.body.classList.remove('hero-bl');cur=null;return;}
+    var t=parseFloat(getComputedStyle(h).top)||0;
+    rt.style.setProperty('--hbl',Math.ceil(t+h.offsetHeight+4)+'px');
+    document.body.classList.add('hero-bl');
+    if(h!==cur){cur=h;if(window.ResizeObserver){if(ob)ob.disconnect();ob=new ResizeObserver(upd);ob.observe(h);}}
+  }
+  var a=document.getElementById('app');
+  if(a&&window.MutationObserver)new MutationObserver(upd).observe(a,{childList:true});
+  window.addEventListener('resize',upd);window.addEventListener('orientationchange',upd);
+  upd();
+})();
+</script>
 </body>
 </html>
