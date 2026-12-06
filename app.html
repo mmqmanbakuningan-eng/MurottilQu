@@ -12,8 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2040%2040'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%231fa37a'/%3E%3Cstop%20offset='1'%20stop-color='%23004d3b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='40'%20height='40'%20rx='11'%20fill='url%28%23g%29'/%3E%3Cpath%20d='M20%2017.2C16.6%2015%2012.2%2014.8%208.8%2016.2V29.6C12.2%2028.2%2016.6%2028.4%2020%2030.6Z'%20fill='%23fff'/%3E%3Cpath%20d='M20%2017.2C23.4%2015%2027.8%2014.8%2031.2%2016.2V29.6C27.8%2028.2%2023.4%2028.4%2020%2030.6Z'%20fill='%23fff'%20opacity='.82'/%3E%3Cpath%20d='M11.4%2020.2C13.6%2019.5%2015.8%2019.7%2017.6%2020.5M11.4%2023.2C13.6%2022.5%2015.8%2022.7%2017.6%2023.5M22.4%2020.5C24.2%2019.7%2026.4%2019.5%2028.6%2020.2M22.4%2023.5C24.2%2022.7%2026.4%2022.5%2028.6%2023.2'%20stroke='%2300674F'%20stroke-width='1.1'%20stroke-linecap='round'%20fill='none'%20opacity='.55'/%3E%3Cpath%20d='M21.6%206.2a4.6%204.6%200%201%200%200%207.6%203.7%203.7%200%201%201%200-7.6Z'%20fill='%23fbbf24'/%3E%3Ccircle%20cx='26.2'%20cy='8.6'%20r='1.15'%20fill='%23fbbf24'/%3E%3C/svg%3E">
 <title>MurottilQu : Sistem Administrasi Madrasah Murottil Quran</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-<meta name="color-scheme" content="light only">
-<script>document.documentElement.setAttribute('data-theme','light');try{localStorage.removeItem('er-theme');}catch(e){}</script>
+<meta name="color-scheme" content="light dark">
+<script>(function(){var m='light';try{m=localStorage.getItem('er-mode')||'light';localStorage.removeItem('er-theme');}catch(e){}var d=m==='dark'||(m==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');})();</script>
+<style>html[data-theme=dark]{background:#0b1218;color-scheme:dark}</style>
 <script id="theme-user-js">
 /* ===== Tampilan & Warna: tema tersimpan di SERVER (sheet Pengaturan) =====
    Mengatur variabel CSS di :root: warna utama, nuansa latar, dan gaya kaca (glassmorphism).
@@ -95,8 +96,14 @@ function get(){
 }
 
 /* ---------- variabel tema ---------- */
+/* ---------- mode terang / gelap / ikuti sistem (per perangkat, tersimpan di localStorage 'er-mode') ---------- */
+var MKEY='er-mode';
+function getMode(){var m='light';try{m=localStorage.getItem(MKEY)||'light';}catch(x){}return(m==='dark'||m==='auto')?m:'light';}
+function isDark(){var m=getMode();if(m==='dark')return true;if(m==='auto'){try{return !!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);}catch(x){}}return false;}
+function darkAcc(a){return lum(a)<.2?mix(a,'#ffffff',.3):a;}   /* warna utama yang terlalu gelap dicerahkan agar terbaca di latar gelap */
+function themeAttr(){try{document.documentElement.setAttribute('data-theme',isDark()?'dark':'light');}catch(x){}}
 function vars(e){
-  var A=e.accent,T=e.tint,v={},on=onCol(A),Tw=mix(T,'#ffffff',.55),Tb=mix(T,'#ffffff',.7);
+  var dk=isDark(),A=dk?darkAcc(e.accent):e.accent,T=dk?'#0F1720':e.tint,v={},on=onCol(A),Tw=mix(T,'#ffffff',.55),Tb=mix(T,'#ffffff',.7);
   /* warna utama */
   v['--gx']=(e.kontras/100).toFixed(2); /* kontras & bayangan card kaca */
   v['--pr']=A;v['--pr2']=shade(A,.78);
@@ -106,6 +113,27 @@ function vars(e){
   v['--atm-from']=shade(A,1.2);v['--atm-mid']=A;v['--atm-to']=shade(A,.5);v['--atm-shadow']=rgba(shade(A,.4),.35);
   /* teks di atas warna utama */
   v['--on-pr']=on;v['--on-pr-2']=rgba(on,.85);v['--on-pr-bg']=rgba(on,.2);v['--on-pr-bd']=rgba(on,.42);
+  if(dk){
+    /* mode gelap: nuansa latar & kaca diganti seluruhnya (pilihan nuansa terang diabaikan) */
+    v['--tint']=T;
+    v['--bg']='color-mix(in srgb,var(--pr) 6%,#0f1720)';
+    v['--page']='linear-gradient(135deg,color-mix(in srgb,var(--pr) 14%,#0a1016) 0%,#0f1720 48%,color-mix(in srgb,var(--pr) 10%,#0a1016) 100%)';
+    v['--bd']='color-mix(in srgb,var(--pr) 16%,#2a3846)';
+    if(e.glass==='solid'){
+      v['--gl-bg']='rgba(22,32,41,.97)';v['--gl-in']='rgba(30,42,54,.98)';v['--gl-on']='#1b2733';
+      v['--gl-hov']='color-mix(in srgb,var(--pr) 16%,#1b2733)';v['--gl-bd']='rgba(255,255,255,.16)';v['--gl-hi']='rgba(255,255,255,.06)';
+      v['--gl-sheen']='linear-gradient(155deg,rgba(255,255,255,.05) 0%,rgba(255,255,255,0) 60%)';v['--gl-blur']='blur(14px) saturate(110%)';
+    }else{
+      v['--gl-bg']='rgba(22,32,41,.62)';v['--gl-in']='rgba(30,42,54,.66)';v['--gl-on']='rgba(30,42,54,.82)';
+      v['--gl-hov']='rgba(44,58,72,.6)';v['--gl-bd']='rgba(255,255,255,.12)';v['--gl-hi']='rgba(255,255,255,.08)';
+      v['--gl-sheen']='linear-gradient(155deg,rgba(255,255,255,.08) 0%,rgba(255,255,255,.02) 34%,rgba(255,255,255,0) 62%,rgba(255,255,255,.04) 100%)';
+      v['--gl-blur']='blur(26px) saturate(150%)';
+    }
+    v['--gl-scrim']='rgba(0,0,0,.58)';
+    v['--gl-sh']='0 26px 60px -20px rgba(0,0,0,.75),0 3px 12px rgba(0,0,0,.35)';
+    v['--gl-shs']='0 10px 26px -12px rgba(0,0,0,.65)';
+    return v;
+  }
   /* nuansa latar */
   v['--tint']=T;
   v['--bg']='color-mix(in srgb,var(--pr) 4%,'+T+')';
@@ -135,11 +163,12 @@ function vars(e){
   return v;
 }
 function apply(){
+  themeAttr();
   var e=get(),v=vars(e),r=document.documentElement,s=r.style;
   for(var k in v)s.setProperty(k,v[k]);
   s.setProperty('--bdcl',(e.bdclear/100).toFixed(2));
   r.setAttribute('data-glass',e.glass);
-  try{var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',e.accent);}catch(x){}
+  try{var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',isDark()?'#0f1720':e.accent);}catch(x){}
   bdApply(e.bd);
   return e;
 }
@@ -277,6 +306,23 @@ function pick(k,val){
   if(k==='bd'){try{if(typeof CFG!=='undefined'&&CFG&&CFG.bdimg)pl.bdimg=CFG.bdimg;}catch(x){}}
   push(pl);
 }
+function dmSync(){
+  var d=isDark(),m=getMode();
+  qa('.dm-t').forEach(function(b){
+    var i=b.querySelector('i.fi'),t=b.querySelector('.dm-l');
+    if(i)i.className='fa-solid '+(d?'fa-sun':'fa-moon')+' fi';
+    if(t)t.textContent=d?'Mode Terang':'Mode Gelap';
+    b.setAttribute('aria-pressed',d?'true':'false');
+  });
+  qa('.tm-md').forEach(function(b){var on=b.getAttribute('data-v')===m;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});
+}
+function setMode(m){
+  if(m!=='light'&&m!=='dark'&&m!=='auto')return;
+  try{if(m==='light')localStorage.removeItem(MKEY);else localStorage.setItem(MKEY,m);}catch(x){}
+  apply();sync();dmSync();
+  try{if(typeof render==='function'&&typeof S!=='undefined'&&S&&S.user)render(true);}catch(x){}
+}
+function toggleMode(){setMode(isDark()?'light':'dark');}
 function reset(){
   save(null);LAST=null;apply();sync();
   push(null); /* hapus tema di server: semua perangkat kembali ke warna "Logo & warna"/bawaan (termasuk backdrop kembali polos) */
@@ -357,23 +403,25 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp
 function qa(s){return Array.prototype.slice.call(document.querySelectorAll(s));}
 function card(){
   var e=get(),A=e.accent.toUpperCase(),T=e.tint.toUpperCase(),pre=ACC.some(function(a){return a[0]===A;});
+  var pf=document.body.classList.contains('pfmt');
   var h='<div class="card mt" id="tm-card">'+
-    '<div class="bt" style="flex-wrap:wrap;gap:8px"><div class="tm-card-tx"><h3>Tampilan &amp; Warna</h3>'+
-    '<p class="mu">Tersimpan otomatis di <b>server</b>, jadi berlaku untuk semua perangkat yang membuka aplikasi ini &mdash; bukan hanya perangkat ini. Warna utama di sini menggantikan warna primary pada kartu &ldquo;Warna aplikasi&rdquo; di bawah; saat di-reset, warna pada kartu tersebut (atau warna bawaan) dipakai lagi.</p></div>'+
+    '<div class="tm-top"><h3>Tampilan &amp; Warna</h3><div class="tm-act"><span class="tm-st" id="tm-st" role="status" aria-live="polite"></span><button type="button" class="btn ghost sm" onclick="ErTheme.reset()">Reset ke Default</button></div></div>'+
     '<div class="tm-h">Mode hemat daya (HP low-spec)</div>'+
-    '<div class="row" style="gap:8px;align-items:center;margin:6px 0 4px;flex-wrap:wrap"><button type="button" class="btn ghost sm" id="tm-pf" aria-pressed="'+(document.body.classList.contains('pfmt')?'true':'false')+'" onclick="ErTheme.perf()">'+(document.body.classList.contains('pfmt')?'Mode hemat: AKTIF':'Mode hemat: nonaktif')+'</button><span class="mu" style="font-size:.8rem;flex:1;min-width:200px">Mematikan efek kaca (glassmorphism), bayangan &amp; animasi agar tidak patah-patah di HP kentang. Aktif otomatis di HP low-spec.</span></div>'+
-    '<div class="tm-act"><span class="tm-st" id="tm-st" role="status" aria-live="polite"></span><button type="button" class="btn ghost sm" onclick="ErTheme.reset()">Reset ke Default</button></div></div>';
+    '<div class="tm-row"><button type="button" class="btn ghost sm" id="tm-pf" aria-pressed="'+(pf?'true':'false')+'" onclick="ErTheme.perf()">'+(pf?'Mode hemat: AKTIF':'Mode hemat: nonaktif')+'</button></div>';
 
+  var MD=[['light','Terang'],['dark','Gelap'],['auto','Ikuti sistem']],mc=getMode();
+  h+='<div class="tm-h" id="tm-hmd">Mode tampilan (khusus perangkat ini)</div><div class="tm-row tm-g3" role="group" aria-labelledby="tm-hmd">';
+  MD.forEach(function(g){h+='<button type="button" class="tm-md'+(g[0]===mc?' on':'')+'" data-v="'+g[0]+'" aria-pressed="'+(g[0]===mc)+'" onclick="ErTheme.setMode(\''+g[0]+'\')"><b>'+esc(g[1])+'</b></button>';});
+  h+='</div>';
   h+='<div class="tm-h" id="tm-h1">Warna utama (accent)</div><div class="tm-row" role="group" aria-labelledby="tm-h1">';
   ACC.forEach(function(a,i){
     var on=a[0]===A;
     h+='<button type="button" class="tm-sw'+(on?' on':'')+'" data-v="'+a[0]+'" style="--c:'+a[0]+';--on:'+onCol(a[0])+'" aria-pressed="'+on+'" aria-label="'+esc(a[1])+(i?'':' (default)')+'" title="'+esc(a[1])+(i?'':' (default)')+'" onclick="ErTheme.pick(\'accent\',\''+a[0]+'\')"></button>';
   });
   h+='<label class="tm-cu'+(pre?'':' on')+'" title="Pilih warna kustom"><input type="color" id="tm-cust" value="'+A.toLowerCase()+'" aria-label="Warna kustom" oninput="ErTheme.pick(\'accent\',this.value)"><span>Kustom</span></label>'+
-    '<span class="mu" id="tm-hex">'+A+'</span></div>'+
-    '<div class="note" id="tm-hint" hidden>Warna ini terang, jadi teks pada tombol otomatis menjadi hitam. Teks berwarna aksen di atas latar putih bisa kurang jelas; pilih warna yang lebih gelap bila perlu.</div>';
+    '<span class="mu" id="tm-hex">'+A+'</span></div>';
 
-  h+='<div class="tm-h" id="tm-h2">Nuansa latar belakang</div><div class="tm-row" role="group" aria-labelledby="tm-h2">';
+  h+='<div class="tm-h" id="tm-h2">Nuansa latar belakang</div><div class="tm-row tm-g2" role="group" aria-labelledby="tm-h2">';
   TINT.forEach(function(t){
     var on=t[0]===T;
     h+='<button type="button" class="tm-tn'+(on?' on':'')+'" data-v="'+t[0]+'" style="--tc:'+t[0]+'" aria-pressed="'+on+'" onclick="ErTheme.pick(\'tint\',\''+t[0]+'\')"><span class="tm-tc"></span><span>'+esc(t[1])+'</span></button>';
@@ -383,36 +431,33 @@ function card(){
   h+='<div class="tm-h" id="tm-h3">Gaya glassmorphism (popup &amp; form mengambang)</div><div class="tm-gg" role="group" aria-labelledby="tm-h3">';
   GL.forEach(function(g){
     var on=g[0]===e.glass;
-    h+='<button type="button" class="tm-gs'+(on?' on':'')+'" data-v="'+g[0]+'" aria-pressed="'+on+'" onclick="ErTheme.pick(\'glass\',\''+g[0]+'\')"><span class="tm-gp tm-gp-'+g[0]+'"></span><b>'+esc(g[1])+'</b><small>'+esc(g[2])+'</small></button>';
+    h+='<button type="button" class="tm-gs'+(on?' on':'')+'" data-v="'+g[0]+'" aria-pressed="'+on+'" onclick="ErTheme.pick(\'glass\',\''+g[0]+'\')"><span class="tm-gp tm-gp-'+g[0]+'"></span><b>'+esc(g[1])+'</b></button>';
   });
   h+='</div>';
 
-  /* backdrop / canvas aplikasi: polos, pola bergambar (ala WhatsApp/Telegram), atau gambar unggahan sendiri */
+  /* backdrop / canvas aplikasi: polos, pola bergambar, atau gambar unggahan sendiri */
   var img=bdImgCfg();
   h+='<div class="tm-h" id="tm-hbd">Backdrop aplikasi (latar / canvas)</div>'+
-    '<p class="mu" style="margin:0 0 8px;font-size:.8rem">Pilih latar polos, pola bergambar (seperti chat WhatsApp/Telegram), atau gambar sendiri &mdash; biasanya logo atau foto. Tersimpan di server untuk semua perangkat.</p>'+
-    '<div class="tm-bds" role="group" aria-labelledby="tm-hbd">';
+    '<div class="tm-bds tm-g3" role="group" aria-labelledby="tm-hbd">';
   [['',''],['doodle','doodle'],['islami','islami'],['geometri','geometri'],['daun','daun']].forEach(function(b){
     var on=e.bd===b[0];
     h+='<button type="button" class="tm-bd'+(on?' on':'')+'" data-v="'+b[0]+'" aria-pressed="'+on+'" onclick="ErTheme.pick(\'bd\',\''+b[0]+'\')"><span class="tm-bdp"'+(b[1]?' style="background-image:url(&quot;'+bdSvg(b[1]).replace(/"/g,'%22')+'&quot;)"':'')+'></span><span>'+esc(BD_N[b[0]])+'</span></button>';
   });
   h+='<button type="button" class="tm-bd tm-bd-c'+(e.bd==='img'?' on':'')+'" data-v="img" aria-pressed="'+(e.bd==='img')+'" onclick="ErTheme.pick(\'bd\',\'img\')"><span class="tm-bdp">'+(img?'<img src="'+esc(img)+'" alt="">':'<i class="fa-solid fa-image" aria-hidden="true"></i>')+'</span><span>Gambar sendiri</span></button>'+
     '</div>'+
-    '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><label class="btn ghost sm" style="cursor:pointer">Unggah gambar backdrop<input type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="ErTheme.bdPilih(this)"></label>'+
-    (img?'<button type="button" class="btn ghost sm" onclick="ErTheme.bdHapus()">Hapus gambar</button>':'')+
-    '<span class="mu" style="font-size:.76rem">Disarankan gambar lembut/terang; otomatis diperkecil. JPG/PNG/WebP.</span></div>';
+    '<div class="tm-up"><label class="btn ghost sm" style="cursor:pointer">Unggah gambar backdrop<input type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="ErTheme.bdPilih(this)"></label>'+
+    (img?'<button type="button" class="btn ghost sm" onclick="ErTheme.bdHapus()">Hapus gambar</button>':'')+'</div>';
 
   var bcv=e.bdclear;
   h+='<div class="tm-h" id="tm-hbc">Kejelasan backdrop</div>'+
     '<div class="kt-row" role="group" aria-labelledby="tm-hbc">'+
     '<input type="range" id="bc-r" min="0" max="100" step="1" value="'+bcv+'" aria-label="Kejelasan backdrop" oninput="ErTheme.pickBc(this.value)">'+
     '<span class="kt-nw"><input type="number" class="in" id="bc-n" min="0" max="100" step="1" value="'+bcv+'" inputmode="numeric" aria-label="Kejelasan backdrop 0 sampai 100" oninput="ErTheme.pickBc(this.value)"><b>%</b></span>'+
-    '<button type="button" class="btn ghost sm" onclick="ErTheme.pickBc(50)">Setel ulang</button></div>'+
-    '<p class="mu" style="margin:8px 0 0">Atur seberapa jelas gambar atau pola backdrop terlihat (dalam persen). Semakin kecil semakin samar sehingga teks lebih mudah dibaca. Tersimpan di server bersama tema lain.</p>';
+    '<button type="button" class="btn ghost sm" onclick="ErTheme.pickBc(50)">Setel ulang</button></div>';
 
   h+='<div class="tm-h">Pratinjau</div><div class="tm-pv" aria-hidden="true"><i class="tm-b1"></i><i class="tm-b2"></i>'+
-    '<div class="tm-pvc"><b>Contoh popup</b><div class="mu" style="margin:2px 0 10px">Teks di atas kaca tetap mudah dibaca.</div>'+
-    '<input class="in" tabindex="-1" placeholder="Contoh isian formulir" readonly>'+
+    '<div class="tm-pvc"><b>Contoh popup</b>'+
+    '<input class="in" tabindex="-1" placeholder="Contoh isian formulir" readonly style="margin-top:10px">'+
     '<div class="row" style="margin-top:10px"><button type="button" class="btn pri sm" tabindex="-1">Simpan</button><button type="button" class="btn ghost sm" tabindex="-1">Batal</button></div></div></div>';
   return h+'</div>';
 }
@@ -434,11 +479,12 @@ function sync(){
   var ht=document.getElementById('tm-hint');if(ht)ht.hidden=!(cr(A,'#ffffff')<3);
 }
 
-window.ErTheme={pick:pick,reset:reset,apply:apply,sync:sync,card:card,get:get,onColor:onCol,contrast:cr,bdPilih:bdPilih,bdHapus:bdHapus,pickBc:pickBc,
+window.ErTheme={setMode:setMode,toggleMode:toggleMode,getMode:getMode,isDark:isDark,dmSync:dmSync,pick:pick,reset:reset,apply:apply,sync:sync,card:card,get:get,onColor:onCol,contrast:cr,bdPilih:bdPilih,bdHapus:bdHapus,pickBc:pickBc,
     perf:function(){var on=!document.body.classList.contains('pfmt');try{perfSet(on);}catch(e){document.body.classList.toggle('pfmt',on);}try{toast(on?'Mode hemat daya AKTIF — efek kaca dimatikan':'Mode hemat daya nonaktif — efek kaca kembali','ok');}catch(e){}}};
 apply();
 /* sinkron antar tab / jendela */
-window.addEventListener('storage',function(ev){if(ev.key===KEY||ev.key==='er-cfg'){apply();sync();}});
+window.addEventListener('storage',function(ev){if(ev.key===KEY||ev.key==='er-cfg'||ev.key===MKEY){apply();sync();dmSync();}});
+try{var _mq=matchMedia('(prefers-color-scheme: dark)'),_mh=function(){if(getMode()==='auto'){apply();sync();dmSync();try{if(typeof render==='function'&&typeof S!=='undefined'&&S&&S.user)render(true);}catch(x){}}};if(_mq.addEventListener)_mq.addEventListener('change',_mh);else if(_mq.addListener)_mq.addListener(_mh);}catch(x){}
 })();
 </script>
 
@@ -1790,10 +1836,10 @@ function aCfgTampilan(){
   const d=cfgInit();
   return `<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Tampilan dan warna</h2></div></div>`+
   ErTheme.card()+
-  `<div class="card mt"><h3>Warna aplikasi</h3><p class="mu">Dipakai bila tema di atas belum memilih warna utama sendiri (tema di atas menang bila keduanya terisi).</p>`+
-    `<div class="row" style="margin-top:14px;align-items:center;gap:10px"><label for="cf-w" style="margin:0;min-width:150px">Warna primary (utama)</label><input id="cf-w" type="color" value="${esc(d.wr||'#00674F')}" oninput="cfgIn('wr',this.value)" style="width:48px;height:34px;border:0;background:none;padding:0"><span class="mu">Header, tombol, ikon beranda</span></div>`+
-    `<div class="row" style="margin-top:10px;align-items:center;gap:10px"><label for="cf-s2" style="margin:0;min-width:150px">Warna secondary (sekunder)</label><input id="cf-s2" type="color" value="${esc(d.ws||'#dc2626')}" oninput="cfgIn('ws',this.value)" style="width:48px;height:34px;border:0;background:none;padding:0"><span class="mu">Badge, tombol tengah navigasi, aksen</span></div>`+
-    `<div class="row" style="margin-top:12px;align-items:center;gap:10px"><button class="btn ghost sm" onclick="cfgWrDel()">Kembalikan bawaan (hijau &amp; merah)</button><button class="btn pri" onclick="cfgSave()">Simpan pengaturan</button></div></div>`;
+  `<div class="card mt" id="wr-card"><h3>Warna aplikasi</h3>`+
+    `<div class="tm-wr"><label for="cf-w">Warna primary (utama)</label><input id="cf-w" type="color" value="${esc(d.wr||'#00674F')}" oninput="cfgIn('wr',this.value)"></div>`+
+    `<div class="tm-wr"><label for="cf-s2">Warna secondary (sekunder)</label><input id="cf-s2" type="color" value="${esc(d.ws||'#dc2626')}" oninput="cfgIn('ws',this.value)"></div>`+
+    `<div class="tm-wb"><button class="btn ghost sm" onclick="cfgWrDel()">Kembalikan bawaan (hijau &amp; merah)</button><button class="btn pri" onclick="cfgSave()">Simpan pengaturan</button></div></div>`;
 }
 function aCfgModul(){
   const d=cfgInit();
@@ -1870,7 +1916,9 @@ function mbnRender(){
   sh.innerHTML=grp.map(x=>(x.g&&grp.length>1?`<div class="mbn-gh">${esc(x.g)}</div>`:'')+`<div class="mbn-grid">${x.c.map(tile).join('')}</div>`).join('')+
     `<div class="mbn-gh">Akun</div><div class="mbn-grid">`+
     `<button type="button" class="mbn-s" onclick="mbnMore(false);go('aboutme')"><span class="ic">${ico('me')}</span><span class="tx">About Me</span></button>`+
+    `<button type="button" class="mbn-s dm-t" onclick="ErTheme.toggleMode()" aria-pressed="false"><span class="ic"><i class="fa-solid fa-moon fi" aria-hidden="true"></i></span><span class="tx dm-l">Mode Gelap</span></button>`+
     `<button type="button" class="mbn-s out" onclick="mbnMore(false);logout()"><span class="ic">${ico('out')}</span><span class="tx">Keluar</span></button></div>`;
+  try{ErTheme.dmSync();}catch(_){}
 }
 function roleSw(){return(S.user.rs||[S.user.r]).filter(r=>r!=='WALIKELAS');}
 const NAVP={
@@ -1967,7 +2015,7 @@ function renderSb(){
   $('nav').innerHTML=navHtml(items);
     const sf=$('sbft');
     if(sf){const abo=(S.user.r==='USTADZ'?S.view:S.tab)==='aboutme';
-      sf.innerHTML=`<button type="button" class="nv${abo?' on':''}" onclick="closeSb();go('aboutme')" title="About Me">${ico('me')}<span>About Me</span></button><button type="button" class="nv out" onclick="closeSb();logout()" title="Keluar">${ico('out')}<span>Keluar</span></button>`;}
+      sf.innerHTML=`<button type="button" class="nv${abo?' on':''}" onclick="closeSb();go('aboutme')" title="About Me">${ico('me')}<span>About Me</span></button><button type="button" class="nv dm-t" onclick="ErTheme.toggleMode()" title="Ganti mode terang/gelap" aria-pressed="false"><i class="fa-solid fa-moon fi" aria-hidden="true"></i><span class="dm-l">Mode Gelap</span></button><button type="button" class="nv out" onclick="closeSb();logout()" title="Keluar">${ico('out')}<span>Keluar</span></button>`;try{ErTheme.dmSync();}catch(_){}}
     const ur=$('usr');if(ur){ur.innerHTML='';ur.dataset.sig='';}
     const stp=document.querySelector('#sb .sb-top');
   if(stp){const sg=CFG.nama+'|'+CFG.sek+'|'+(CFG.logo?CFG.logo.length:0);if(stp.dataset.sg!==sg){stp.dataset.sg=sg;stp.innerHTML=`${logoSvg()}<div class="sb-tt"><div class="brand">${esc(CFG.nama)}</div>${CFG.sek?`<div class="mu">${esc(CFG.sek)}</div>`:''}</div><button type="button" id="sbtg" onclick="sbMini()" aria-label="Ciutkan sidebar" title="Ciutkan sidebar"><i class="fa-solid fa-chevron-left fi" aria-hidden="true"></i></button><button type="button" id="sbx" onclick="closeSb()" aria-label="Tutup menu"><i class="fa-solid fa-xmark fi" aria-hidden="true"></i></button>`;}}
@@ -2497,7 +2545,8 @@ function hariEfektif(bln){
 const bulanL=b=>{const m=/^(\d{4})-(\d{2})$/.exec(b||'');return m?BLN[+m[2]-1]+' '+b.slice(0,4):(b||'');};
 const hariNm=h=>+h>=1&&+h<=7?HARI[+h%7]:'';
 let AML=null,AMLB=false,AMR=null,AMRB=false,AMK=null,AMKB=false,AMKE=false,AKL=null,AKLB=false,AKR=null,AKRB=false;
-function absReset(){AML=null;AMLB=false;AMR=null;AMRB=false;AMK=null;AMKB=false;AMKE=false;AKL=null;AKLB=false;AKR=null;AKRB=false;}
+let AMRE='',AMREK='',AKRE='',AKREK='';   /* pesan error muat rekap + kunci permintaannya (agar gagal tidak memuat ulang tanpa henti) */
+function absReset(){AML=null;AMLB=false;AMR=null;AMRB=false;AMK=null;AMKB=false;AMKE=false;AKL=null;AKLB=false;AKR=null;AKRB=false;AMRE='';AKRE='';}
 const absSel=(cls,id,val,ro,label)=>`<select class="in ${cls}" data-s="${esc(id)}" aria-label="${esc(label||'Status absensi')}" ${ro?'disabled':''}><option value="">— Pilih —</option>${ABS_ST.map(x=>`<option ${val===x?'selected':''}>${x}</option>`).join('')}</select>`;
 
 function vAbsMapel(){
@@ -2600,8 +2649,10 @@ function amrLoad(){
   const key=amrKey();
   rpc('absMapelRekap',{mapelId:S.ami,kelas:S.ak,bulan:S.arm}).then(r=>{
     if(key!==amrKey())return;
-    AMR=Object.assign({key:key},r.info||{});AMRB=false;render(true);
-  }).catch(e=>{AMRB=false;AMR=null;toast(e.message,'er');render(true);});
+    const d=r&&r.info||{};
+    AMR=Object.assign({key:key},d,{dates:Array.isArray(d.dates)?d.dates:[],rows:Array.isArray(d.rows)?d.rows:[],oleh:d.oleh&&typeof d.oleh==='object'?d.oleh:{}});
+    AMRE='';AMRB=false;render(true);
+  }).catch(e=>{AMRB=false;AMR=null;if(key===amrKey()){AMRE=(e&&e.message)||'Gagal memuat rekap';AMREK=key;toast(AMRE,'er');}render(true);});
 }
 function absSetBulan(v){
   if(!v)return;
@@ -2611,23 +2662,25 @@ function absSetBulan(v){
 function absRekapBody(){
   if(!S.arm)S.arm=YM();
   if(AMR&&(AMR.key!==amrKey()))AMR=null;
-  if(AMR===null&&!AMRB)amrLoad();
+  if(AMRE&&AMREK!==amrKey())AMRE='';
+  if(AMR===null&&!AMRB&&!AMRE)amrLoad();
   const head=`<div class="card"><div class="bt" style="flex-wrap:wrap"><div class="row"><input type="month" class="in" style="width:auto" value="${S.arm}" max="${YM()}" aria-label="Bulan rekap" onchange="absSetBulan(this.value)"><button class="btn ghost" onclick="absMapelPdf()">Unduh rekap absen santri</button></div></div></div>`;
+  if(AMR===null&&AMRE)return head+`<div class="card"><p class="mu" style="margin:0 0 12px">Rekap tidak dapat dimuat: ${esc(AMRE)}</p><button class="btn pri" onclick="AMRE='';render(true)">Coba lagi</button></div>`;
   if(AMR===null)return head+`<div class="card mu">${lbar('Memuat rekap…')}</div>`;
-  const dts=AMR.dates||[];
+  const dts=AMR.dates||[],rws=AMR.rows||[],olh=AMR.oleh||{};
   if(!dts.length)return head+`<div class="note">Belum ada absensi ${esc(S.am)} kelas ${esc(S.ak)} pada bulan ${esc(bulanL(S.arm))}. Isi lewat tab "Isi absensi" terlebih dahulu.</div>`;
-  const oleh=dts.map(t=>t.slice(8,10)+': '+esc(AMR.oleh[t]||'-')).join(', ');
-  return head+`<div class="mcl" style="margin-top:12px">${AMR.rows.map((x,i)=>mcard(`absRekapDet(${i})`,
-      `<div class="mc-h"><div><b>${esc(x.n)}</b><div class="mc-sub">Hadir ${x.c.Hadir} · Izin ${x.c.Izin} · Sakit ${x.c.Sakit} · Alpa ${x.c.Alpa} dari ${x.tot} pertemuan terisi</div></div><b>${x.pct===null?'-':x.pct+'%'}</b></div><div class="mc-more" style="text-align:right;margin-top:8px">Detail</div>`)).join('')||`<div class="mcard"><span class="mu">Belum ada santri.</span></div>`}</div>`+
+  const oleh=dts.map(t=>t.slice(8,10)+': '+esc(olh[t]||'-')).join(', ');
+  return head+`<div class="mcl" style="margin-top:12px">${rws.map((x,i)=>mcard(`absRekapDet(${i})`,
+      `<div class="mc-h"><div><b>${esc(x.n)}</b><div class="mc-sub">Hadir ${(x.c||{}).Hadir||0} · Izin ${(x.c||{}).Izin||0} · Sakit ${(x.c||{}).Sakit||0} · Alpa ${(x.c||{}).Alpa||0} dari ${x.tot||0} pertemuan terisi</div></div><b>${x.pct==null?'-':x.pct+'%'}</b></div><div class="mc-more" style="text-align:right;margin-top:8px">Detail</div>`)).join('')||`<div class="mcard"><span class="mu">Belum ada santri.</span></div>`}</div>`+
       `<p class="mu mt">Ketuk santri untuk rincian per tanggal · Diisi oleh: ${oleh}.</p>`;
 }
 function absRekapDet(i){
   const x=(AMR&&AMR.rows||[])[i];if(!x)return;
   modal('Rekap absensi — '+x.n,
-    kv('Hadir / Izin / Sakit / Alpa',`${x.c.Hadir} / ${x.c.Izin} / ${x.c.Sakit} / ${x.c.Alpa}`)+
-    kv('Pertemuan terisi',String(x.tot))+
-    kv('Persentase hadir',x.pct===null?'-':x.pct+'%')+
-    kv('Rincian per tanggal',(AMR.dates||[]).map(t=>`<div>${esc(tglL(t))}: <b>${x.cells[t]||'-'}</b></div>`).join('')||'-'),
+    kv('Hadir / Izin / Sakit / Alpa',`${(x.c||{}).Hadir||0} / ${(x.c||{}).Izin||0} / ${(x.c||{}).Sakit||0} / ${(x.c||{}).Alpa||0}`)+
+    kv('Pertemuan terisi',String(x.tot||0))+
+    kv('Persentase hadir',x.pct==null?'-':x.pct+'%')+
+    kv('Rincian per tanggal',(AMR.dates||[]).map(t=>`<div>${esc(tglL(t))}: <b>${(x.cells||{})[t]||'-'}</b></div>`).join('')||'-'),
     [{t:'Tutup',c:'ghost',f:()=>closeM()}]);
 }
 function absMapelPdf(){
@@ -2639,11 +2692,11 @@ function absMapelPdf(){
   dts.sort();
   const per=Math.max(4,(257-105)/dts.length);
   const ctr=[0].concat(dts.map((t,j)=>2+j)).concat([dts.length+2,dts.length+3,dts.length+4,dts.length+5,dts.length+6]);
-  const oleh=(AMR.dates||[]).map(t=>+t.slice(8,10)+': '+(AMR.oleh[t]||'-')).join(', ');
+  const oleh=(AMR.dates||[]).map(t=>+t.slice(8,10)+': '+((AMR.oleh||{})[t]||'-')).join(', ');
   savePdf({land:true,title:'Rekap Absensi Santri — '+S.am+' Kelas '+S.ak,
     sub:'Bulan '+bulanL(bulan),
     head:['No','Santri'].concat(dts.map(t=>String(+t.slice(8,10)))).concat(['H','I','S','A','%']),
-    body:(AMR.rows||[]).map((x,i)=>[i+1,x.n].concat(dts.map(t=>absPdfCell(x.cells[t]))).concat([x.c.Hadir,x.c.Izin,x.c.Sakit,x.c.Alpa,x.pct===null?'-':x.pct+'%'])),
+    body:(AMR.rows||[]).map((x,i)=>[i+1,x.n].concat(dts.map(t=>absPdfCell((x.cells||{})[t]))).concat([(x.c||{}).Hadir||0,(x.c||{}).Izin||0,(x.c||{}).Sakit||0,(x.c||{}).Alpa||0,x.pct==null?'-':x.pct+'%'])),
     widths:[7,40].concat(dts.map(()=>per)).concat([11,11,11,11,14]),
     ctr:ctr,fs:7,cp:1,
     note:'Kolom tanggal '+bulanL(bulan)+' (hari efektif Senin-Jumat, '+dts.length+' kolom) sudah disiapkan; kolom kosong = belum ada absensi. Diisi oleh: '+(oleh||'-'),
@@ -2672,7 +2725,7 @@ function aklLoad(){
 function absKelasCards(){
   const wk=S.user.r==='USTADZ'||S.user.r==='WALIKELAS';
   const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Absensi kelas</h2></div></div>`;
-  if(!AKL.length)return head+`<div class="note">${wk?'Belum ada kelas santri.':'Belum ada kelas santri. Tambahkan data kelas &amp; santri terlebih dahulu di menu Data master → Daftar santri.'}</div>`;
+  if(!AKL||!AKL.length)return head+`<div class="note">${wk?'Belum ada kelas santri.':'Belum ada kelas santri. Tambahkan data kelas &amp; santri terlebih dahulu di menu Data master → Daftar santri.'}</div>`;
   return head+`<div class="mcl">${AKL.map((k,i)=>`<div class="mcard tap" role="button" tabindex="0" onclick="absKelasGo(${i})"><div class="mc-h"><div><b>Kelas ${esc(k)}</b></div><div class="mc-more">Buka</div></div></div>`).join('')}</div>`;
 }
 let AKP=null,AKPB=false,AKPM='';
@@ -2971,8 +3024,10 @@ function akrLoad(){
   const key=akrKey();
   rpc('absKelasRekap',{kelas:S.akc,bulan:S.akb}).then(r=>{
     if(key!==akrKey())return;
-    AKR=Object.assign({key:key},r.info||{});AKRB=false;render(true);
-  }).catch(e=>{AKRB=false;AKR=null;toast(e.message,'er');render(true);});
+    const d=r&&r.info||{};
+    AKR=Object.assign({key:key},d,{dates:Array.isArray(d.dates)?d.dates:[],rows:Array.isArray(d.rows)?d.rows:[],det:d.det||{},perTgl:d.perTgl||{}});
+    AKRE='';AKRB=false;render(true);
+  }).catch(e=>{AKRB=false;AKR=null;if(key===akrKey()){AKRE=(e&&e.message)||'Gagal memuat rekap';AKREK=key;toast(AKRE,'er');}render(true);});
 }
 function absKelasSetBulan(v){
   if(!v)return;
@@ -2982,10 +3037,12 @@ function absKelasSetBulan(v){
 function absKelasBody(){
   if(!S.akb)S.akb=YM();
   if(AKR&&(AKR.key!==akrKey()))AKR=null;
-  if(AKR===null&&!AKRB)akrLoad();
+  if(AKRE&&AKREK!==akrKey())AKRE='';
+  if(AKR===null&&!AKRB&&!AKRE)akrLoad();
   const head=`<button type="button" class="btn ghost ib" onclick="absKelasBack()" title="Kelas lain" aria-label="Kelas lain">${ico('back')}</button>`+
     `<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Absensi kelas: ${esc(S.akc)}</h2></div></div>`;
   const bar=`<div class="card"><div class="bt" style="flex-wrap:wrap"><div class="row"><input type="month" class="in" style="width:auto" value="${S.akb}" max="${YM()}" aria-label="Bulan rekap" onchange="absKelasSetBulan(this.value)">${canDbdPdf()?'<button class="btn ghost" onclick="absKelasPdf()">Unduh absensi kelas</button>':''}</div><span class="mu">Klik tanggal di bawah untuk detail per santri · .=Hadir, B=Bolos, A=Alpa, -=belum dinilai.</span></div></div>`;
+  if(AKR===null&&AKRE)return head+bar+`<div class="card"><p class="mu" style="margin:0 0 12px">Rekap tidak dapat dimuat: ${esc(AKRE)}</p><button class="btn pri" onclick="AKRE='';render(true)">Coba lagi</button></div>`;
   if(AKR===null)return head+bar+`<div class="card mu">${lbar('Memuat rekap…')}</div>`;
   const dts=AKR.dates||[];
   (AKR.rows||[]).forEach(x=>{x.k=akrCnt(x);});
@@ -3737,7 +3794,7 @@ const austGo=k=>{S.aust=k;render(true);};
 function vAbsSantri(){
   S.ast=subOf('absmapel',S.ast);
   const bar=subBar('absmapel',S.ast,'astGo');
-  if(S.ast==='rekap')return bar+(S.akc?absKelasBody():absKelasCards());
+  if(S.ast==='rekap')return bar+(S.akc?absKelasBody():vAbsKelas());
   return bar+(S.ami&&S.ak?vAbsMapel():absMapelCards());
 }
 const astGo=k=>{S.ast=k;if(k==='rekap'){S.akc='';AKL=null;AKLB=false;}S.ami='';S.am='';S.ak='';AMK=null;S.at='isi';render(true);};
@@ -6258,9 +6315,7 @@ function html(){
     '<div class="kt-row" role="group" aria-labelledby="tm-h4">'+
     '<input type="range" id="kt-r" min="0" max="100" step="1" value="'+v+'" aria-label="Tingkat kontras card kaca" oninput="ErKontras.set(this.value)">'+
     '<span class="kt-nw"><input type="number" class="in" id="kt-n" min="0" max="100" step="1" value="'+v+'" inputmode="numeric" aria-label="Nilai kontras 0 sampai 100" oninput="ErKontras.set(this.value)"><b>%</b></span>'+
-    '<button type="button" class="btn ghost sm" onclick="ErKontras.reset()">Setel ulang</button></div>'+
-    '<p class="mu" id="kt-l" style="margin:8px 0 0"></p>'+
-    '<p class="mu" style="margin:2px 0 0;font-size:.72rem">Tersimpan di server bersama tema lain, berlaku untuk semua perangkat. Isi angka 0\u2013100 atau geser slider; perubahan langsung terlihat pada card di halaman.</p>';
+    '<button type="button" class="btn ghost sm" onclick="ErKontras.reset()">Setel ulang</button></div>';
 }
 window.ErKontras={set:set,reset:reset,get:cur};
 try{
@@ -6396,5 +6451,119 @@ body.hero-bl::after{content:"";position:fixed;left:0;right:0;top:0;height:var(--
   upd();
 })();
 </script>
+<style id="dark-mode">
+/* ===== Mode gelap: aktif bila <html data-theme="dark"> (pilihan di Pengaturan > Tampilan & Warna / tombol di menu) ===== */
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --card:#16212b;--tx:#e8eef5;--mu:#9fb1c4;
+  --ok:#34d399;--okb:rgba(52,211,153,.15);--wa:#fbbf24;--wab:rgba(251,191,36,.15);--er:#f87171;--erb:rgba(248,113,113,.16);
+  --t1:rgba(52,211,153,.14);--t2:rgba(52,211,153,.14);--t3:rgba(251,191,36,.14);--t4:rgba(248,113,113,.14);
+  --sbbg:#121b24;--sbtx:#e8eef5;--sbtx2:#8da0b5;--sbnv:#b8c6d6;--sbln:rgba(255,255,255,.08);--sbho:rgba(255,255,255,.06);
+  --sbon:color-mix(in srgb,var(--pr) 24%,#121b24);--sbontx:color-mix(in srgb,var(--pr) 55%,#fff);--logotx:#fff;
+  --secl:color-mix(in srgb,var(--sec,#dc2626) 20%,#16212b);
+  --spl:color-mix(in srgb,var(--pr) 20%,#16212b);
+  --shadow:0 12px 32px -16px rgba(0,0,0,.65);
+  --pr-sh:color-mix(in srgb,var(--pr) 30%,rgba(0,0,0,.6));
+  --gc-bg:rgba(22,33,43,.9);--gc-bg-in:rgba(28,41,54,.94);--gx-bd:rgba(255,255,255,.10);--gc-bd:rgba(255,255,255,.10);
+  --gc-sh:0 8px 22px -14px rgba(0,0,0,.8),0 1px 3px rgba(0,0,0,.3);
+  --gc-sheen:linear-gradient(135deg,rgba(255,255,255,.04) 0%,rgba(255,255,255,.01) 100%);
+  --gc-hi:inset 0 0 0 0 transparent;
+  --gl-amb:radial-gradient(520px 420px at 12% 8%,color-mix(in srgb,var(--pr) 16%,transparent),transparent 70%),radial-gradient(480px 460px at 92% 22%,color-mix(in srgb,var(--pr) 9%,transparent),transparent 70%);
+}
+:root[data-theme="dark"] body,:root[data-theme="dark"] body:not(.has-sb){background:var(--page);background-attachment:fixed;color:var(--tx)}
+:root[data-theme="dark"] body:not(.has-sb)::before{background:radial-gradient(520px 420px at 12% 8%,color-mix(in srgb,var(--pr) 16%,transparent),transparent 70%),radial-gradient(480px 460px at 92% 22%,color-mix(in srgb,var(--pr) 9%,transparent),transparent 70%)}
+/* isian & tombol */
+:root[data-theme="dark"] .in,:root[data-theme="dark"] select.in,:root[data-theme="dark"] textarea.in,
+:root[data-theme="dark"] .card .in,:root[data-theme="dark"] .mcard .in,:root[data-theme="dark"] .acc .in{background:#1b2733;color:var(--tx);border-color:var(--bd)}
+:root[data-theme="dark"] .card .in:focus,:root[data-theme="dark"] .mcard .in:focus,:root[data-theme="dark"] .acc .in:focus,:root[data-theme="dark"] .in:focus{background:#1f2d3b;border-color:var(--pr)}
+:root[data-theme="dark"] .in::placeholder{color:#7d8fa3}
+:root[data-theme="dark"] .in option,:root[data-theme="dark"] select option{background:#1b2733;color:var(--tx)}
+:root[data-theme="dark"] input[type=month],:root[data-theme="dark"] input[type=date],:root[data-theme="dark"] input[type=time]{color-scheme:dark}
+:root[data-theme="dark"] .btn.ghost,:root[data-theme="dark"] .card .btn.ghost,:root[data-theme="dark"] .mcard .btn.ghost,:root[data-theme="dark"] .acc .btn.ghost,
+:root[data-theme="dark"] .ujcap .cap:not(.on),:root[data-theme="dark"] .about .ab-rl-b:not(.on),:root[data-theme="dark"] .tm-tn,:root[data-theme="dark"] .tm-gs,:root[data-theme="dark"] .tm-md,
+:root[data-theme="dark"] label.tm-cu,:root[data-theme="dark"] .lmt-b.on,:root[data-theme="dark"] .wa-o{background:#1b2733;color:var(--tx);border-color:var(--bd)}
+:root[data-theme="dark"] .btn.ghost:hover,:root[data-theme="dark"] .tm-tn:hover,:root[data-theme="dark"] .tm-gs:hover,:root[data-theme="dark"] .tm-md:hover,:root[data-theme="dark"] .wa-o:hover{background:#243342}
+/* kartu & panel */
+:root[data-theme="dark"] .card,:root[data-theme="dark"] .stat,:root[data-theme="dark"] .mcard,:root[data-theme="dark"] .hsc,:root[data-theme="dark"] .spk-c,:root[data-theme="dark"] .ru-c,
+:root[data-theme="dark"] .spk-bar,:root[data-theme="dark"] .acc,:root[data-theme="dark"] .login,:root[data-theme="dark"] .svp-c,:root[data-theme="dark"] .nt-i,:root[data-theme="dark"] .nt-a,
+:root[data-theme="dark"] .jdm .jr,:root[data-theme="dark"] .ru-room,:root[data-theme="dark"] .tw{color:var(--tx)}
+:root[data-theme="dark"] .card.sum,:root[data-theme="dark"] .att-img,:root[data-theme="dark"] .att-cv,:root[data-theme="dark"] .ujld,:root[data-theme="dark"] .kpb>div:last-child,
+:root[data-theme="dark"] .card .ru-c,:root[data-theme="dark"] .card .nt-a,:root[data-theme="dark"] .card .nt-i,:root[data-theme="dark"] .card .jdm .jr,:root[data-theme="dark"] .acc .tw,
+:root[data-theme="dark"] .acc .mcard,:root[data-theme="dark"] .acc .card,:root[data-theme="dark"] .tw .mcard{background:#1b2733;color:var(--tx)}
+:root[data-theme="dark"] .hm-card{background:rgba(22,33,43,.78);color:var(--tx)}
+:root[data-theme="dark"] .sh-q .sh-qi,:root[data-theme="dark"] .sh-hl-y{background:rgba(30,42,54,.9);color:var(--tx)}
+:root[data-theme="dark"] .pf-c{background:color-mix(in srgb,var(--card) 90%,transparent);color:var(--tx)}
+:root[data-theme="dark"] .pf-ch{background:rgba(255,255,255,.06)}
+:root[data-theme="dark"] .atm-eye{background:rgba(255,255,255,.14)}
+:root[data-theme="dark"] .cc-lg:hover,:root[data-theme="dark"] .hcc-go:hover{background:rgba(255,255,255,.08)}
+:root[data-theme="dark"] .pf-h .cc-title b,:root[data-theme="dark"] .cc-val,:root[data-theme="dark"] .pf-v,:root[data-theme="dark"] .hcc-lg b{color:var(--tx)}
+:root[data-theme="dark"] .sh-h{color:var(--tx)!important}
+:root[data-theme="dark"] .tm-gp::before{background:rgba(255,255,255,.12)}
+:root[data-theme="dark"] .tm-gp-soft::after{background:rgba(255,255,255,.10)}
+:root[data-theme="dark"] .tm-gp-solid::after{background:rgba(255,255,255,.22)}
+/* tabel */
+:root[data-theme="dark"] th{background:var(--t1);color:var(--mu)}
+:root[data-theme="dark"] td{color:var(--tx)}
+/* grafik (SVG) */
+:root[data-theme="dark"] .ln-t,:root[data-theme="dark"] .dn-c1{fill:#9fb1c4}
+:root[data-theme="dark"] .dn-c2{fill:var(--tx)}
+:root[data-theme="dark"] .ln-iso,:root[data-theme="dark"] .ln-dot{stroke:#16212b}
+/* peringatan, toast, kotak putih dengan gaya inline */
+:root[data-theme="dark"] .toast{background:#0b1218;color:#e8eef5;border:1px solid rgba(255,255,255,.1)}
+:root[data-theme="dark"] [style*="background:#fff"],:root[data-theme="dark"] [style*="background: #fff"]{background:#1b2733!important;color:var(--tx)!important}
+:root[data-theme="dark"] .att-img img,:root[data-theme="dark"] .att-cv canvas{background:#fff}
+/* kerangka loading beranda */
+:root[data-theme="dark"] .hsk-c,:root[data-theme="dark"] .hsk-card{background:var(--card);border-color:var(--bd)}
+/* tombol Install di header tetap kontras */
+:root[data-theme="dark"] .pwa-btn{background:#e8eef5;color:#0b1f19;border-color:transparent}
+:root[data-theme="dark"] .pwa-btn:hover,:root[data-theme="dark"] .pwa-btn:focus-visible{background:#ffffff}
+/* kolom blur di atas header mengikuti warna latar gelap */
+:root[data-theme="dark"] body.hero-bl::after{background:color-mix(in srgb,#0f1720 40%,transparent)}
+/* scrollbar */
+:root[data-theme="dark"] ::-webkit-scrollbar{width:10px;height:10px}
+:root[data-theme="dark"] ::-webkit-scrollbar-thumb{background:#33424f;border-radius:8px}
+:root[data-theme="dark"] ::-webkit-scrollbar-track{background:#0f1720}
+/* tombol pilihan mode (kartu Tampilan & Warna) */
+.tm-md{display:flex;flex-direction:column;align-items:stretch;gap:3px;text-align:left;padding:10px 12px;min-width:132px;border:1.5px solid var(--bd);border-radius:14px;background:var(--card);cursor:pointer;color:var(--tx);font:inherit}
+.tm-md b{font-size:.84rem}.tm-md small{color:var(--mu);font-size:.74rem}
+.tm-md.on{border-color:var(--pr);box-shadow:0 0 0 2px color-mix(in srgb,var(--pr) 18%,transparent)}
+.tm-md:focus-visible{outline:2px solid var(--pr);outline-offset:3px}
+.nv.dm-t i.fi{width:20px;height:20px;font-size:16px;display:inline-flex;align-items:center;justify-content:center}
+</style>
+<style id="tm-mobile-fix">
+/* ===== Tampilan & warna: rapi di HP & desktop (tombol pilihan solid + grid rapi) ===== */
+#tm-card .tm-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#tm-card .tm-top h3{margin:0;flex:1 1 auto;min-width:0}
+#tm-card .tm-act{flex-direction:row;align-items:center;gap:8px}
+#tm-card .tm-st{white-space:normal}
+#tm-card .tm-md,#tm-card .tm-tn,#tm-card .tm-gs,#tm-card .tm-bd,#tm-card label.tm-cu,#tm-card .tm-pvc .btn.ghost,#tm-card .tm-up .btn.ghost,#tm-card .tm-top .btn.ghost,#tm-card .kt-row .btn.ghost,#tm-card #tm-pf{
+  background:var(--card,#fff);border:1.5px solid var(--bd,#cbd5e1);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--tx,#0f172a)}
+#tm-card .tm-md.on,#tm-card .tm-tn.on,#tm-card .tm-gs.on,#tm-card .tm-bd.on,#tm-card label.tm-cu.on,#tm-card #tm-pf[aria-pressed="true"]{
+  border-color:var(--pr);box-shadow:0 0 0 2px color-mix(in srgb,var(--pr) 22%,transparent)}
+#tm-card .tm-md{align-items:center;text-align:center;min-width:0}
+#tm-card .tm-gs{min-width:0}
+#tm-card .tm-gs b{text-align:center}
+#tm-card .tm-up{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#wr-card .tm-wr{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+#wr-card .tm-wr label{margin:0;flex:1 1 auto;min-width:0}
+#wr-card .tm-wr input[type=color]{flex:none;width:52px;height:36px;padding:2px;border:1.5px solid var(--bd,#cbd5e1);border-radius:10px;background:var(--card,#fff);cursor:pointer}
+#wr-card .tm-wb{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+@media(max-width:860px),(max-width:1024px) and (orientation:portrait){
+  #tm-card .tm-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  #tm-card .tm-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #tm-card .tm-gg{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #tm-card .tm-md{padding:12px 6px}
+  #tm-card .tm-tn{min-width:0;padding:8px 10px 8px 8px;font-size:.78rem}
+  #tm-card .tm-tn span:last-child{min-width:0;overflow-wrap:anywhere}
+  #tm-card .tm-gs{padding:8px}
+  #tm-card .tm-gp{height:44px}
+  #tm-card .tm-gs b{font-size:.78rem}
+  #tm-card .tm-bd{min-width:0;padding:6px;font-size:.72rem;text-align:center}
+  #tm-card .tm-bd .tm-bdp{width:100%;height:46px;background-size:64px 64px}
+  #tm-card .kt-row input[type=range]{flex:1 1 100%;min-width:0}
+  #tm-card .tm-pvc{max-width:100%}
+  #tm-card .tm-up .btn,#wr-card .tm-wb .btn{flex:1 1 auto;justify-content:center;text-align:center}
+}
+</style>
 </body>
 </html>
