@@ -1544,18 +1544,19 @@ function tabsFor(r){
   if(r==='USTADZ'&&rkKeys(r).length)put('rklap','Rekap','dash');
   if(r==='ADMIN'||r==='TU'||r==='PIMPINAN')put('absen','Absensi ustadz','chk',r==='PIMPINAN'?['isi','rekap']:['isi','jadwal','rekap']);
   if(r==='ADMIN'||r==='KURIKULUM'||r==='PIMPINAN')put('absmapel','Absensi santri','checksq',['isi','rekap']);
+  if(r==='ADMIN'||r==='KURIKULUM')put('akademik','Akademik','book',['periode','materi','pengampu','kelas']);
   if(r==='ADMIN'||r==='KURIKULUM')put('naik','Kenaikan kelas','grad');
   if(r==='ADMIN'||r==='BENDAHARA'||r==='PIMPINAN'){
     put('inventaris','Inventaris','box');
     put('bendahara','Bendahara','wallet',['infaq','kas','kasmasuk','kaskeluar']);
   }else if(r!=='USTADZ'&&r!=='WALIMURID')put('bendahara','Cashflow','list',['kas']);
   if(r==='ADMIN'){
-    put('master','Data master','idcard',['user','santri','kelas','periode','kpg']);
+    put('master','Data master','idcard',['user','santri','kpg']);
     put('kpg','Struktur Kepengurusan','users');
     put('pengaturan','Pengaturan','gear',['pengumuman','hariefektif','identitas','tampilan','modul','role','koplog']);
   }
   if(r==='TU')put('master','Data master','idcard',['santri']);
-  if(r==='KURIKULUM'){put('master','Data master','idcard',['santri','kelas','periode']);put('pengaturan','Pengaturan','gear',['pengumuman']);}
+  if(r==='KURIKULUM'){put('master','Data master','idcard',['santri']);put('pengaturan','Pengaturan','gear',['pengumuman']);}
   return o;
 }
 const roleBadge=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean).map(r=>`<span class="badge ${r==='USTADZ'?'b-ok':r==='PIMPINAN'||r==='WALIKELAS'?'b-wa':'b-er'}">${ROLE_L[r]||r}</span>`).join(' ');
@@ -1565,7 +1566,7 @@ const ROLE_PICK=['USTADZ','PIMPINAN','KURIKULUM','TU','WALIKELAS','BENDAHARA'];
 const sdBadge=g=>g.sd==='diganti'?'<span class="badge b-ok">Sudah diganti</span>':g.sd==='admin'?'<span class="badge b-er">Ditetapkan admin</span>':'<span class="badge b-wa">Default</span>';
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 let P=[],G=[],LG=[],JD={},AB={},MP=[],SW=[],KPG=[],TOKEN=null,pend=0;
-let S={user:null,ar:'',view:'dash',tab:'dash',vp:'',q:'',fs:'',fu:'',ad:'',sa:false,qt:'',qk:'',nm:'',nk:'',nf:'',nt:'mp',njv:'',pm:'',pk:'',pj:'',pg:'',sm:'',sk:'',xm:'',xk:'',up:'',suq:'',suj:'',am:'',ami:'',ak:'',at:'isi',amd:'',arm:'',ae:'',aet:'isi',aed:'',aerm:'',akc:'',akb:'',iztab:'',sat:'',spt:'',srkat:'',kltab:'',kpf:'',kpq:'',kegj:'',wb:'',ws:'',aust:'',ast:'',keu:'',mst:'',sdt:''};
+let S={user:null,ar:'',view:'dash',tab:'dash',vp:'',q:'',fs:'',fu:'',ad:'',sa:false,qt:'',qk:'',nm:'',nk:'',nf:'',nt:'mp',njv:'',pm:'',pk:'',pj:'',pg:'',sm:'',sk:'',xm:'',xk:'',up:'',suq:'',suj:'',am:'',ami:'',ak:'',at:'isi',amd:'',arm:'',ae:'',aet:'isi',aed:'',aerm:'',akc:'',akb:'',iztab:'',sat:'',spt:'',srkat:'',kltab:'',kpf:'',kpq:'',kegj:'',wb:'',ws:'',aust:'',ast:'',keu:'',mst:'',akt:'',sdt:''};
 let WD=null;
 try{S.ar=localStorage.getItem('er-ar')||'';}catch(_){}
 S.lm='staf';
@@ -2040,7 +2041,8 @@ function go(k){
   if(k==='rklap'||(k==='dbd'&&homeRk())){S.dt='';RAG=null;RAGB=false;AGR=null;AGRB=false;AKL=null;AKR=null;S.akc='';AKP=null;AKPB=false;AKSP=null;AKSPB=false;}
   if(k==='absmapel'){AML=null;AMR=null;AMK=null;S.amd='';S.ast='';S.akc='';S.ami='';S.am='';S.ak='';}
   if(k==='bendahara'&&['infaq','kas','kasmasuk','kaskeluar'].indexOf(S.keu)<0)S.keu='';
-  if(k==='master'&&['user','santri','kelas','periode','kpg'].indexOf(S.mst)<0)S.mst='';
+  if(k==='master'&&['user','santri','kpg'].indexOf(S.mst)<0)S.mst='';
+  if(k==='akademik'){if(['periode','materi','pengampu','kelas'].indexOf(S.akt)<0)S.akt='';AKD=null;KLT='';}
   if(k==='pengaturan'&&['pengumuman','hariefektif','identitas','tampilan','modul','role','koplog'].indexOf(S.sdt)<0)S.sdt='';
   if(k==='absen')S.aust='';
   if(S.user.r==='USTADZ')S.view=k;
@@ -2048,7 +2050,8 @@ function go(k){
   else{
     /* pemetaan tab lama ke menu baru: keuangan -> Bendahara, data induk -> Data master, dst. */
     if(k==='infaq'||k==='kas'||k==='kasmasuk'||k==='kaskeluar'){S.keu=k==='kas'?'kas':k;k='bendahara';}
-    else if(k==='user'||k==='santri'||k==='periode'){S.mst=k;k='master';}
+    else if(k==='user'||k==='santri'){S.mst=k;k='master';}
+    else if(k==='periode'){S.akt='periode';k='akademik';}
     else if(k==='jadwal'){S.aust='jadwal';k='absen';}
     else if(k==='hariefektif'){S.sdt='hariefektif';k='pengaturan';}
     else if(k==='kop'||k==='log'){S.sdt='koplog';k='pengaturan';}
@@ -2082,6 +2085,7 @@ function apply(s){
   MP=s.MP||[];if(MP.length&&S.ami&&!MP.some(m=>m.id===S.ami)){S.ami='';S.am='';S.ak='';AML=null;AMR=null;AMK=null;} SW=s.SW||[];
   KOPS=Array.isArray(s.KOPS)?s.KOPS:[];
   KPG=Array.isArray(s.KPG)?s.KPG:[];
+  if(Array.isArray(s.KL)){KLM=s.KL.map(x=>({id:String(x.id||''),n:String(x.n||'').trim(),t:String(x.t||'').trim(),h:+x.h||0})).filter(x=>x.n);KLSRV=true;}
   NT=Array.isArray(s.NT)?s.NT:[];NTA=Array.isArray(s.NTA)?s.NTA:[];if(s.CFG)applyCfg(s.CFG);
   S.user=s.user||null;
   if(S.user){S.ar=S.user.r;try{localStorage.setItem('er-ar',S.ar);}catch(_){}}
@@ -2604,7 +2608,7 @@ function absMapelCards(){
   }
   const combos=AMK.kartu||[];
   AMPC=[];combos.forEach(a=>(a.ks||[]).forEach(k=>AMPC.push({mi:a.mi,m:a.m,k})));
-  if(!AMPC.length)return head+day+`<div class="note">${S.user.r==='USTADZ'?'Belum ada kelas untuk Anda pada periode ini.':'Belum ada kelas. Atur kelas di menu Data master → Daftar kelas.'}</div>`;
+  if(!AMPC.length)return head+day+`<div class="note">${S.user.r==='USTADZ'?'Belum ada kelas untuk Anda pada periode ini.':'Belum ada kelas. Atur kelas di menu Akademik → Daftar kelas.'}</div>`;
   return head+day+`<div class="mcl">${AMPC.map(kartuBtn).join('')}</div>`;
 }
 function absGo(i){const c=AMPC[i];if(!c)return;S.ami=c.mi;S.am=c.m;S.ak=c.k;S.at='isi';render();}
@@ -3748,6 +3752,9 @@ function invDel(id){
    Bedanya dengan sekolah: kenaikan kelas dicek SETIAP AKHIR PERIODE (6 bulan), bukan setiap 2 periode —
    di akhir periode dipilih santri mana yang naik kelas, tinggal, pindah, atau keluar. */
 let PAD=null,PED=null;
+/* Akademik: master kelas (id, n=nama, t=tempat pengajian, h=tingkat/hirarki). Bila backend belum mengirim s.KL, disimpan di perangkat (localStorage 'er-kls'). */
+let KLM=[],KLSRV=false,KLR=[],KLH=null,KLT='',AKS='',AKD=null,AKN=[];
+try{const j=JSON.parse(localStorage.getItem('er-kls')||'[]');if(Array.isArray(j))KLM=j.filter(x=>x&&x.n);}catch(_){}
 const paSt={AKTIF:'ok',DRAFT:'wa',ARSIP:'er'};
 function paTambahBulan(t,n){const d=pd(t),h=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);d.setDate(Math.min(h,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));d.setDate(d.getDate()-1);return dstr(d);}
 /* nama periode otomatis dari tanggal mulai: Ganjil 2026/2027 (mulai Jul-Des) atau Genap 2025/2026 (mulai Jan-Jun) */
@@ -3773,7 +3780,7 @@ function paBuka(id){
 }
 function aPeriode(){
   if(!PAD)return'<div class="card mu">Data periode belum dimuat.</div>';
-  return`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Daftar periode</h2>${ibAdd("paBuka('')",'Periode baru')}</div>`+
+  return`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Atur periode</h2>${ibAdd("paBuka('')",'Periode baru')}</div>`+
   `<div class="card"><h3>Periode = 6 bulan (semester ganjil &amp; genap)</h3><p class="mu" style="margin:6px 0 0">Satu periode ditetapkan 6 bulan, mengikuti semester sekolah: <b>ganjil</b> (Juli&ndash;Desember) dan <b>genap</b> (Januari&ndash;Juni), dengan nama periode otomatis (contoh: Ganjil 2026/2027). Berbeda dari sekolah yang menaikkan kelas setiap 2 periode (1 tahun), di aplikasi ini <b>kenaikan kelas dicek setiap akhir periode (6 bulan)</b>: pilih santri mana yang naik kelas, tinggal, pindah, atau keluar di tab <b>Kenaikan kelas</b>.</p></div>`+
   (PAD.list.length?PAD.list.map(x=>`<div class="card mt"><div class="bt" style="flex-wrap:wrap"><div><h3>${esc(x.nama)} <span class="badge b-${paSt[x.status]}">${x.status}</span></h3><p class="mu">${esc(tglL(x.mulai))} s.d. ${esc(tglL(x.selesai))}</p></div><div class="row">`+
     (x.status!=='ARSIP'?ib('',`paBuka('${esc(x.id)}')`,'edit','Atur periode'):'')+
@@ -3833,7 +3840,7 @@ function aNaik(){
   if(!PAD)return'<div class="card mu">Data periode belum dimuat.</div>';
   const aktif=PAD.list.find(x=>x.status==='AKTIF'),dr=naikDraft();
   const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Kenaikan kelas</h2></div>`;
-  if(!aktif&&!dr)return head+`<div class="card mt"><div class="note">Belum ada periode. Buat dulu periode pertama di menu Data master → Daftar periode.</div></div>`;
+  if(!aktif&&!dr)return head+`<div class="card mt"><div class="note">Belum ada periode. Buat dulu periode pertama di menu Akademik → Atur periode.</div></div>`;
   if(!NKD||NKD.key!==(dr?dr.id:'baru'))naikLoad();
   return head+naikEditor();
 }
@@ -3849,7 +3856,7 @@ function naikEditor(){
   const kosong=NKD.kelas.filter(k=>(!k.materi||!k.u)&&SW.some(s=>s.k===k.k)).map(k=>k.k);
   return `<div class="card mt"><h3>Penempatan santri untuk ${esc(NKD.nama)}${NKD.id?' (draf tersimpan)':''}</h3>`+
     `<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn ghost sm" onclick="naikSemua()">Tandai semua naik kelas</button><span class="mu" id="naik-sum">${naikSumTxt()}</span>${NKD.id?`<button class="btn pri sm" onclick="naikAktif('${esc(NKD.id)}')">Aktifkan periode ini</button>`:''}</div>`+
-    (kosong.length?`<p class="mu mt">Catatan: kelas ${esc(kosong.join(', '))} belum punya materi/ustadz di draf ini — tetap bisa dipakai, tetapi absensi per materi belum tersedia. Atur di menu Data master → Daftar kelas.</p>`:'')+
+    (kosong.length?`<p class="mu mt">Catatan: kelas ${esc(kosong.join(', '))} belum punya materi/ustadz di draf ini — tetap bisa dipakai, tetapi absensi per materi belum tersedia. Atur di menu Akademik → Daftar kelas.</p>`:'')+
     `<div class="mcl mt">${sw.map(s=>`<div class="mcard"><div class="mc-h"><div><b>${esc(s.n)}</b><div class="mc-sub">Kelas sekarang: ${esc(s.k||'-')}</div></div><select class="in" aria-label="Kelas ${esc(s.n)}" onchange="naikSet('${esc(s.id)}',this.value)">${opsi(NKD.santri[s.id])}</select></div></div>`).join('')||`<div class="mcard"><span class="mu">Belum ada santri.</span></div>`}</div>`+
     `<div class="row mt" style="gap:8px;align-items:center;flex-wrap:wrap"><button class="btn pri" onclick="naikSimpan()">Simpan penempatan</button><span class="mu">Disimpan sebagai draf ${esc(NKD.nama)} — aktifkan untuk memindahkan santri.</span></div></div>`;
 }
@@ -3864,7 +3871,7 @@ function naikSemua(){
     if(nk&&ada[nk]&&nk!==cur){NKD.santri[id]=nk;n++;}
   });
   render(true);
-  toast(n?'Santri ditandai naik ke kelas berikutnya. Periksa kembali, ubah yang tidak naik.':'Tidak ada kelas tujuan (contoh 8A) di draf kelas. Tambahkan dulu kelasnya di menu Data master → Daftar kelas.',n?'ok':'');
+  toast(n?'Santri ditandai naik ke kelas berikutnya. Periksa kembali, ubah yang tidak naik.':'Tidak ada kelas tujuan (contoh 8A) di draf kelas. Tambahkan dulu kelasnya di menu Akademik → Daftar kelas.',n?'ok':'');
 }
 function naikSimpan(){
   if(!NKD)return;
@@ -3876,9 +3883,9 @@ function naikAktif(id){confirmM('Aktifkan periode','Santri dipindahkan ke kelas 
 /* ===== Tab di dalam modul (menu sidebar datar): pindah tab tanpa menambah menu sidebar baru ===== */
 const SUBS_MODUL={
   absen:['isi','jadwal','rekap'],absmapel:['isi','rekap'],bendahara:['infaq','kas','kasmasuk','kaskeluar'],
-  master:['user','santri','kelas','periode','kpg'],pengaturan:['pengumuman','hariefektif','identitas','tampilan','modul','role','koplog']
+  master:['user','santri','kpg'],akademik:['periode','materi','pengampu','kelas'],pengaturan:['pengumuman','hariefektif','identitas','tampilan','modul','role','koplog']
 };
-const SUB_LBL={isi:'Absensi',jadwal:'Jadwal absen',rekap:'Rekap bulanan',infaq:'Infaq',kas:'Cashflow',kasmasuk:'Pemasukan',kaskeluar:'Pengeluaran',user:'Master user',santri:'Daftar santri',kelas:'Daftar kelas',periode:'Daftar periode',kpg:'Kepengurusan',pengumuman:'Pengumuman',hariefektif:'Hari efektif',identitas:'Identitas aplikasi',tampilan:'Tampilan dan warna',modul:'Master modul',role:'Master role',koplog:'Pengaturan kop dan log'};
+const SUB_LBL={isi:'Absensi',jadwal:'Jadwal absen',rekap:'Rekap bulanan',infaq:'Infaq',kas:'Cashflow',kasmasuk:'Pemasukan',kaskeluar:'Pengeluaran',user:'Master user',santri:'Daftar santri',kelas:'Daftar kelas',periode:'Atur periode',materi:'Materi',pengampu:'Pengampu',kpg:'Kepengurusan',pengumuman:'Pengumuman',hariefektif:'Hari efektif',identitas:'Identitas aplikasi',tampilan:'Tampilan dan warna',modul:'Master modul',role:'Master role',koplog:'Pengaturan kop dan log'};
 const subOf=(k,cur)=>{const t=tabsFor(S.user.r).find(x=>x.k===k),l=(t&&t.subs)||SUBS_MODUL[k]||[];return l.indexOf(cur)>=0?cur:(l[0]||'');};
 const subBar=(k,cur,fn)=>`<div class="dnav dtabs" style="margin:12px 0;flex-wrap:wrap">${(((tabsFor(S.user.r).find(x=>x.k===k)||{}).subs)||SUBS_MODUL[k]||[]).map(s=>`<button class="btn ${cur===s?'pri':'ghost'}" onclick="${fn}('${s}')">${esc(SUB_LBL[s]||s)}</button>`).join('')}</div>`;
 function vAbsenUst(){
@@ -3900,7 +3907,7 @@ function vBendahara(){
 const keuGo=k=>{S.keu=k;KASK='';S.ifro=null;S.ifrq='';render(true);};
 function vMaster(){
   S.mst=subOf('master',S.mst);
-  return subBar('master',S.mst,'mstGo')+(S.mst==='user'?aUser():S.mst==='santri'?aNilaiSw():S.mst==='kelas'?aKelasTab():S.mst==='periode'?aPeriode():vKepengurusan(true));
+  return subBar('master',S.mst,'mstGo')+(S.mst==='user'?aUser():S.mst==='santri'?aNilaiSw():vKepengurusan(true));
 }
 const mstGo=k=>{S.mst=k;render(true);};
 function vPengaturan(){
@@ -3912,7 +3919,7 @@ function vAdmin(){
   if(S.user.mc){setTimeout(autoAkun,80);return`<div class="card"><h2>Keamanan akun</h2><p class="mu mt">Anda wajib mengganti kata sandi bawaan sebelum dapat menggunakan aplikasi. Username bawaan juga dapat Anda ubah.</p><button class="btn pri" style="margin-top:16px" onclick="akunM()">Atur akun sekarang</button></div>`;}
   const al=tabsFor(S.user.r).map(t=>t.k);
   if(al.indexOf(S.tab)<0)S.tab=al[0]||'dbd';
-  return({dbd:vHome,rklap:vDbd,absen:vAbsenUst,absmapel:vAbsSantri,naik:aNaik,inventaris:vInv,bendahara:vBendahara,master:vMaster,kpg:vKepengurusan,pengaturan:vPengaturan}[S.tab]||vHome)();
+  return({dbd:vHome,rklap:vDbd,absen:vAbsenUst,absmapel:vAbsSantri,naik:aNaik,inventaris:vInv,bendahara:vBendahara,master:vMaster,akademik:vAkademik,kpg:vKepengurusan,pengaturan:vPengaturan}[S.tab]||vHome)();
 }
 
 /* ===== Beranda: pengumuman terbaru ===== */
@@ -4633,17 +4640,155 @@ function kpgHapus(i){
     run('kpgSave',{items:kpgRows().filter((a,p)=>p!==i)},'Pengurus dihapus');
   });
 }
-/* ===== Data master: tab Daftar kelas (kelas pada periode berjalan: materi, pengampu, jumlah santri) ===== */
-function aKelasTab(){
-  if(!PAD)return'<div class="card mu">Data periode belum dimuat.</div>';
-  const akt=PAD.list.find(x=>x.status==='AKTIF')||PAD.list.find(x=>x.status!=='ARSIP')||null;
-  if(!akt)return`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Daftar kelas</h2></div></div><div class="card"><div class="note">Belum ada periode aktif. Buat periode di tab <b>Daftar periode</b> terlebih dahulu.</div></div>`;
-  const nama=new Set(SW.map(s=>s.k).filter(Boolean));akt.kelas.forEach(k=>nama.add(k.k));
-  const kelas=Array.from(nama).sort((a,b)=>a.localeCompare(b,'id',{numeric:true}));
-  return `<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Daftar kelas</h2><p class="mu">Kelas pada periode <b>${esc(akt.nama)}</b> (${esc(akt.status)}).</p></div>${ibAdd("paBuka('"+esc(akt.id)+"')",'Atur kelas, materi &amp; pengampu')}</div>`+
-  lwrap(kelas.map(k=>{const jml=SW.filter(x=>x.k===k).length,o=akt.kelas.find(a=>a.k===k)||{};
-    return lcard({t:'Kelas '+esc(k),s:'Jumlah santri: '+jml,c:[o.materi?chip('Materi',esc(o.materi)):'',o.u?chip('Pengampu',esc(gname(o.u))):''].filter(Boolean).join('')||'<span class="mu">Materi &amp; pengampu belum diatur.</span>',a:ib('',"paBuka('"+esc(akt.id)+"')",'edit','Atur kelas')});}),'Belum ada kelas.');
+/* ===== Menu Akademik: Atur periode · Materi · Pengampu · Daftar kelas ===== */
+const klNat=(a,b)=>String(a).localeCompare(String(b),'id',{numeric:true});
+const klHv=h=>+h>0?+h:999;
+function klLocalSave(){try{localStorage.setItem('er-kls',JSON.stringify(KLM));}catch(_){}}
+/* simpan ke perangkat bila backend belum punya aksi kelas */
+function klLocal(o,lama){
+  const i=KLM.findIndex(x=>(o.id&&x.id===o.id)||x.n===(lama||o.n));
+  if(i>=0)Object.assign(KLM[i],{n:o.n,t:o.t||'',h:+o.h||0});
+  else KLM.push({id:o.id||'L'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),n:o.n,t:o.t||'',h:+o.h||0});
 }
+function klRun(a,p,msg,lokal){
+  return rpc(a,p).then(()=>{toast(msg,'ok');render(true);}).catch(e=>{
+    if(!KLSRV&&!/Koneksi|Sesi/i.test(e.message)){lokal();klLocalSave();toast(msg+' (tersimpan di perangkat ini; backend belum mendukung aksi '+a+')','ok');render(true);}
+    else toast(e.message,'er');
+  });
+}
+const klInfo=n=>KLM.find(x=>x.n===n)||{};
+const klTempat=()=>Array.from(new Set(KLM.map(x=>x.t).filter(Boolean))).sort(klNat);
+/* nama kelas = master + kelas yang dipakai santri + tambahan (mis. kelas pada periode), urut menurut tingkat */
+function klNames(extra){
+  const s=new Set(KLM.map(x=>x.n));
+  SW.forEach(x=>{if(x.k)s.add(x.k);});
+  (extra||[]).forEach(x=>{if(x)s.add(x);});
+  return Array.from(s).sort((a,b)=>klHv(klInfo(a).h)-klHv(klInfo(b).h)||klNat(a,b));
+}
+const akPerAktif=()=>PAD?(PAD.list.find(x=>x.status==='AKTIF')||PAD.list.find(x=>x.status!=='ARSIP')||null):null;
+function akPer(){
+  if(!PAD)return null;
+  const l=PAD.list.filter(x=>x.status!=='ARSIP');
+  return l.find(x=>x.id===AKS)||l.find(x=>x.status==='AKTIF')||l[0]||null;
+}
+/* payload paSave memakai format yang sama dengan editor periode (paBuka/paSimpan) */
+function akPayload(x,kelas){
+  const m={};x.santri.forEach(s=>{m[s.s]=s.k;});
+  return{id:x.id,nama:x.nama,mulai:x.mulai,selesai:x.selesai,kelas,
+    santri:SW.map(s=>({s:s.id,k:x.status!=='AKTIF'&&hasOwn(m,s.id)?m[s.id]:s.k}))};
+}
+function vAkademik(){
+  S.akt=subOf('akademik',S.akt);
+  const bar=subBar('akademik',S.akt,'aktGo');
+  return bar+(S.akt==='periode'?aPeriode():S.akt==='kelas'?aKelasTab():aMapPeng(S.akt));
+}
+const aktGo=k=>{S.akt=k;AKD=null;KLT='';render(true);};
+
+/* ----- Tab Materi & Pengampu (per kelas, pada periode terpilih) ----- */
+function akVal(x,k,f){
+  if(AKD&&AKD.pid===x.id&&hasOwn(AKD.v,k))return AKD.v[k];
+  const o=x.kelas.find(a=>a.k===k)||{};return o[f]||'';
+}
+function akPilih(id){AKS=id;AKD=null;render(true);}
+function akSet(i,v){
+  const x=akPer();if(!x||!AKN[i])return;
+  if(!AKD||AKD.pid!==x.id)AKD={pid:x.id,v:{}};
+  AKD.v[AKN[i]]=v;
+}
+function aMapPeng(t){
+  if(!PAD)return'<div class="card mu">Data periode belum dimuat.</div>';
+  const jd=t==='materi'?'Materi':'Pengampu',
+    ds=t==='materi'?'Materi (mapel) tiap kelas. Terpisah dari ustadz dan opsional; materi yang diisi menjadi mata pelajaran absensi santri di kelas itu.':'Ustadz pengampu tiap kelas. Opsional dan tidak terikat pada materi.';
+  const x=akPer();
+  if(!x)return`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>${jd}</h2><p class="mu">${ds}</p></div></div><div class="card"><div class="note">Belum ada periode. Buat dulu di tab <b>Atur periode</b>.</div></div>`;
+  const f=t==='materi'?'materi':'u',us=G.filter(g=>hasR(g,'USTADZ')),
+    pl=PAD.list.filter(a=>a.status!=='ARSIP');
+  AKN=klNames(x.kelas.map(k=>k.k));
+  const cards=AKN.map((k,i)=>{
+    const v=akVal(x,k,f),inf=klInfo(k);
+    const ctl=t==='materi'
+      ?`<input class="in" maxlength="80" aria-label="Materi ${esc(k)}" value="${esc(v)}" placeholder="Contoh: Tajwid, Fiqih" oninput="akSet(${i},this.value)">`
+      :`<select class="in" aria-label="Ustadz ${esc(k)}" onchange="akSet(${i},this.value)"><option value="">Pilih ustadz</option>${us.map(g=>`<option value="${esc(g.id)}" ${g.id===v?'selected':''}>${esc(g.n)}</option>`).join('')}</select>`;
+    return`<div class="mcard"><div class="mc-h"><div><b>Kelas ${esc(k)}</b><div class="mc-sub">${[inf.t?esc(inf.t):'',inf.h>0?'Tingkat '+inf.h:''].filter(Boolean).join(' · ')||'&nbsp;'}</div></div></div><div class="frm-r"><span class="mu">${jd}</span><div class="frm-w">${ctl}</div></div></div>`;
+  });
+  return`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>${jd}</h2><p class="mu">${ds}</p></div><button class="btn pri" onclick="akSimpan('${t}')">Simpan</button></div>`+
+  `<div class="card"><label for="ak-p">Periode</label><select id="ak-p" class="in" onchange="akPilih(this.value)">${pl.map(a=>`<option value="${esc(a.id)}" ${a.id===x.id?'selected':''}>${esc(a.nama)} (${a.status})</option>`).join('')}</select></div>`+
+  `<div class="mcl mt">${cards.join('')||'<div class="mcard"><span class="mu">Belum ada kelas. Tambahkan di tab <b>Daftar kelas</b>.</span></div>'}</div>`;
+}
+function akSimpan(t){
+  const x=akPer();if(!x)return;
+  const f=t==='materi'?'materi':'u',ok=AKD&&AKD.pid===x.id?AKD.v:{};
+  const kelas=AKN.map(k=>{const o=x.kelas.find(a=>a.k===k)||{k,materi:'',u:''};return{k,materi:o.materi||'',u:o.u||'',[f]:hasOwn(ok,k)?String(ok[k]).trim():(o[f]||'')};});
+  run('paSave',akPayload(x,kelas),(t==='materi'?'Materi':'Pengampu')+' disimpan',()=>{AKD=null;AMK=null;});
+}
+
+/* ----- Tab Daftar kelas: CRUD nama kelas + tempat pengajian + hirarki ----- */
+function klRows(){
+  const akt=akPerAktif();
+  return klNames(akt?akt.kelas.map(k=>k.k):[]).map(n=>{const o=klInfo(n);return{id:o.id||'',n,t:o.t||'',h:+o.h||0};});
+}
+function aKelasTab(){
+  KLR=klRows();
+  const tp=klTempat(),view=KLR.map((r,i)=>({r,i})).filter(o=>!KLT||o.r.t===KLT);
+  const fil=tp.length?`<div class="card"><label for="kl-f">Tempat pengajian</label><select id="kl-f" class="in" onchange="klFil(this.value)"><option value="">Semua tempat</option>${tp.map(t=>`<option value="${esc(t)}" ${t===KLT?'selected':''}>${esc(t)}</option>`).join('')}</select></div>`:'';
+  return`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><div><h2>Daftar kelas</h2><p class="mu">Kelola nama kelas, tempat pengajian, dan tingkatannya.</p></div><div class="row"><button class="btn ghost" onclick="klHirarki()">Atur hirarki</button>${ibAdd("klForm(-1)",'Tambah kelas')}</div></div>`+fil+
+  lwrap(view.map(({r,i})=>{
+    const jml=SW.filter(x=>x.k===r.n).length;
+    return lcard({t:'Kelas '+esc(r.n),s:'Jumlah santri: '+jml,
+      r:r.h>0?`<span class="badge b-ok">Tingkat ${r.h}</span>`:'<span class="badge b-wa">Tingkat belum diatur</span>',
+      c:[r.t?chip('Tempat',esc(r.t)):'<span class="tag">Tempat belum diatur</span>',r.id?'':'<span class="tag">Belum terdaftar</span>'].join(''),
+      a:ib('',`klForm(${i})`,'edit','Ubah kelas')+ib('del',`klDel(${i})`,'trash','Hapus kelas')});
+  }),KLT?'Tidak ada kelas di tempat ini.':'Belum ada kelas. Tekan + untuk menambah.');
+}
+const klFil=v=>{KLT=v;render(true);};
+function klForm(i){
+  const r=i>=0?KLR[i]:null;
+  modal(r?'Ubah kelas':'Tambah kelas',
+    `<label for="kl-n">Nama kelas</label><input id="kl-n" class="in" maxlength="30" value="${esc(r?r.n:'')}" placeholder="Contoh: 7A">`+
+    `<label for="kl-t">Tempat pengajian</label><input id="kl-t" class="in" maxlength="60" list="kl-tl" value="${esc(r?r.t:'')}" placeholder="Contoh: Masjid Al-Huda"><datalist id="kl-tl">${klTempat().map(t=>`<option value="${esc(t)}">`).join('')}</datalist><p class="mu" style="margin:4px 0 0">Pilih dari tempat yang sudah ada atau ketik tempat baru.</p>`+
+    `<label for="kl-h">Tingkat / hirarki (opsional)</label><input id="kl-h" class="in" type="number" inputmode="numeric" min="1" max="99" value="${r&&r.h>0?r.h:''}" placeholder="1 = tingkat terendah">`,
+    [CANCEL,{t:'Simpan',c:'pri',f:()=>klSimpan(i)}]);
+}
+function klSimpan(i){
+  const r=i>=0?KLR[i]:null,n=$('kl-n').value.trim(),t=$('kl-t').value.trim(),h=Math.max(0,parseInt($('kl-h').value,10)||0);
+  if(!n||n.indexOf(',')>=0)return toast('Isi nama kelas (tanpa koma)','er');
+  if(KLR.some((x,j)=>j!==i&&x.n.toLowerCase()===n.toLowerCase()))return toast('Nama kelas sudah ada','er');
+  const p={id:r?r.id:'',n,t,h,lama:r?r.n:''};
+  closeM();
+  klRun('kelasSave',p,r?'Kelas diperbarui':'Kelas ditambahkan',()=>klLocal(p,p.lama));
+}
+function klDel(i){
+  const r=KLR[i];if(!r)return;
+  const jml=SW.filter(x=>x.k===r.n).length;
+  if(jml)return toast('Kelas '+r.n+' masih punya '+jml+' santri. Pindahkan santri terlebih dahulu.','er');
+  confirmM('Hapus kelas','Kelas '+r.n+' akan dihapus dari daftar kelas dan dari periode yang belum diarsipkan.',()=>klHapus(r));
+}
+function klHapus(r){
+  const lst=(PAD?PAD.list:[]).filter(x=>x.status!=='ARSIP'&&x.kelas.some(k=>k.k===r.n));
+  const lokal=()=>{KLM=KLM.filter(x=>x.n!==r.n);klLocalSave();};
+  lst.reduce((p,x)=>p.then(()=>rpc('paSave',akPayload(x,x.kelas.filter(k=>k.k!==r.n)))),Promise.resolve())
+    .then(()=>r.id?klRun('kelasDel',{id:r.id,n:r.n},'Kelas dihapus',lokal):(lokal(),toast('Kelas dihapus','ok'),render(true)))
+    .catch(e=>toast(e.message,'er'));
+}
+
+/* ----- Atur hirarki (tingkatan) kelas ----- */
+function klHirarki(){
+  KLH=klRows().map(r=>({id:r.id,n:r.n,t:r.t,h:r.h}));
+  modal('Atur hirarki kelas',klHBody(),[CANCEL,{t:'Simpan',c:'pri',f:klHSimpan}],false,true);
+}
+function klHBody(){
+  return`<p class="mu" style="margin:0 0 8px">Tingkat 1 = paling bawah. Kelas dengan angka yang sama dianggap sejajar (paralel), misalnya 7A dan 7B.</p><button class="btn ghost sm" onclick="klHAuto()">Isi otomatis dari angka nama kelas</button><div class="mcl mt">${KLH.map((r,i)=>`<div class="mcard"><div class="mc-h"><div><b>Kelas ${esc(r.n)}</b><div class="mc-sub">${esc(r.t||'Tempat belum diatur')}</div></div></div><div class="frm-r"><span class="mu">Tingkat</span><div class="frm-w"><input class="in" type="number" inputmode="numeric" min="0" max="99" aria-label="Tingkat ${esc(r.n)}" value="${r.h>0?r.h:''}" oninput="KLH[${i}].h=Math.max(0,parseInt(this.value,10)||0)"></div></div></div>`).join('')||'<div class="mcard"><span class="mu">Belum ada kelas.</span></div>'}</div>`;
+}
+function klHAuto(){
+  KLH.forEach(r=>{const m=/^\s*(\d+)/.exec(r.n);if(m)r.h=Math.min(99,+m[1]);});
+  const b=$('m-body');if(b)b.innerHTML=klHBody();
+}
+function klHSimpan(){
+  const items=KLH.map(r=>({id:r.id,n:r.n,t:r.t,h:r.h}));
+  closeM();
+  klRun('kelasHirarki',{items},'Hirarki kelas disimpan',()=>items.forEach(o=>klLocal(o,o.n)));
+}
+
 function aUser(){
   const nGP=G.filter(g=>hasR(g,'USTADZ')||hasR(g,'PIMPINAN')).length;
   return`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Master user</h2><div class="row"><button class="btn ghost" onclick="impM()">Impor daftar ustadz</button>${ibAdd("uModal()",'Tambah user')}</div></div>`+
