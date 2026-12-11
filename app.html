@@ -3206,13 +3206,11 @@ function ifrEdit(id){
   const j=(IFR.jn||{})[r.j]||{};
   modal('Ubah pembayaran infaq',
     `<p class="mu" style="margin:0 0 6px"><b>${esc(r.n)}</b> · Kelas ${esc(r.k||'-')} · ${esc(j.n||'(jenis dihapus)')} · ${esc(ifrWaktuL(r.waktu))}</p>`+
-    `<label for="ifr-t">Tanggal pembayaran (uang diterima)</label><input type="date" id="ifr-t" class="in" value="${esc(r.t||today())}" max="${today()}">`+
     `<label for="ifr-v">Nominal (Rp)</label><input id="ifr-v" class="in" type="number" min="1" inputmode="numeric" value="${+r.v||0}">`,
     [CANCEL,{t:'Simpan',c:'pri',f:()=>{
-      const t=$('ifr-t').value,v=+$('ifr-v').value;
-      if(!t)return toast('Isi tanggal pembayaran','er');
+      const v=+$('ifr-v').value;
       if(!Number.isInteger(v)||v<=0)return toast('Nominal harus angka bulat lebih dari 0','er');
-      closeM();run('infaqEdit',{id,tanggal:t,nominal:v},'Pembayaran diperbarui',()=>{IFR=null;KASK='';});
+      closeM();run('infaqEdit',{id,nominal:v},'Pembayaran diperbarui',()=>{IFR=null;KASK='';});
     }}]);
 }
 function ifrDel(id){
@@ -3222,6 +3220,20 @@ function ifrDel(id){
     run('infaqDel',{id},'Pembayaran dihapus',()=>{IFR=null;KASK='';});
   });
 }
+/* Klik strip (belum bayar): konfirmasi tanggal, lalu simpan sebagai sudah bayar */
+function ifrBayar(sid,jid,waktu){
+  if(!keuTulis())return;
+  const s=SW.find(x=>String(x.id)===sid),j=(HE.ij||[]).find(x=>String(x.id)===jid);
+  if(!s||!j)return toast('Santri atau jenis infaq sudah tidak ada','er');
+  modal('Tandai sudah bayar',
+    `<p style="margin:0 0 6px"><b>${esc(s.n)}</b> · Kelas ${esc(s.k||'-')}</p><p class="mu" style="margin:0">${esc(j.n)} · ${esc(ifrWaktuL(waktu))} · ${rpH(j.v)}</p>`,
+    [CANCEL,{t:'Sudah bayar',c:'pri',f:()=>{
+      closeM();
+      run('infaqSave',{periode:j.p,jenis:j.id,waktu:[waktu.slice(2)],kelas:[s.k],items:[{s:s.id,bayar:true}]},
+        r=>((r&&r.info)||{}).dilewati?'Sudah lunas sebelumnya':'Pembayaran disimpan',
+        ()=>{KASK='';rpc('infaqRiwayat',{}).then(r=>{IFR=r.info||{rw:[],jn:{}};render(true);}).catch(()=>{IFR=null;render(true);});});
+    }}]);
+}
 /* Detail satu sel ceklis: dari sini pembayaran bisa diubah atau dihapus */
 function ifrInfo(id){
   const r=((IFR&&IFR.rw)||[]).find(x=>x.id===id);if(!r)return;
@@ -3229,7 +3241,7 @@ function ifrInfo(id){
   const acts=[{t:'Tutup',c:'ghost',f:()=>closeM()}];
   if(keuTulis())acts.push({t:'Hapus',c:'ghost',f:()=>ifrDel(id)},{t:'Ubah',c:'pri',f:()=>ifrEdit(id)});
   modal('Detail pembayaran',
-    `<p style="margin:0 0 6px"><b>${esc(r.n)}</b> · Kelas ${esc(r.k||'-')}</p><p class="mu" style="margin:0">${esc(j.n||'(jenis dihapus)')} · ${esc(ifrWaktuL(r.waktu))}<br>${rpH(r.v)}, dibayar ${esc(tglL(r.t))}${r.o&&r.o!=='-'?'<br>Dicatat '+esc(r.o):''}</p>`,acts);
+    `<p style="margin:0 0 6px"><b>${esc(r.n)}</b> · Kelas ${esc(r.k||'-')}</p><p class="mu" style="margin:0">${esc(j.n||'(jenis dihapus)')} · ${esc(ifrWaktuL(r.waktu))}<br>${rpH(r.v)}${r.o&&r.o!=='-'?'<br>Dicatat '+esc(r.o):''}</p>`,acts);
 }
 /* Histori dikelompokkan per kelas (dropdown). Di dalamnya satu tabel per jenis infaq & tahun, ditutup kartu total kelas */
 function vInfaq(){
@@ -3254,31 +3266,30 @@ function vInfaq(){
   /* setelah mencari: buka kelas pertama yang cocok; pencarian dikosongkan: tutup semua */
   if(S.ifrauto){S.ifrauto=0;if(!q)S.ifro=null;else if(IFKL.indexOf(S.ifro)<0)S.ifro=IFKL.length?IFKL[0]:null;}
   const pilih=MSEL&&MSEL.k==='infaq';
+  const bisa={};SW.forEach(s=>{bisa[s.id]=1;});
 
   const isi=k=>{
     const anggota=kelas[k].slice().sort((a,b)=>String(a.n).localeCompare(String(b.n),'id'));
     const tampil=anggota.filter(cocok),ids={};anggota.forEach(s=>{ids[s.id]=1;});
     const milik=all.filter(r=>ids[sidOf(r)]);
-    const baris=[];let tabel='';
+    let tabel='';
     jns.forEach(jn=>{
       const smt=jn.p==='semester',now=(smt?ifSemNow():YM()).slice(0,4);
-      const byJ=milik.filter(r=>r.j===jn.id);
+      const byJ=milik.filter(r=>r.j===jn.id),aktif=(HE.ij||[]).some(j=>j.id===jn.id);
       Array.from(new Set(byJ.map(r=>String(r.waktu).slice(2,6)).concat(now))).sort().reverse().forEach(y=>{
         const cols=smt?[['S:'+y+'-1','Ganjil'],['S:'+y+'-2','Genap']]:BLN3.map((l,i)=>['B:'+y+'-'+String(i+1).padStart(2,'0'),l]);
         const judul=jn.n+' · '+(smt?y+'/'+(+y+1):y);
-        const rw=byJ.filter(r=>cols.some(c=>c[0]===r.waktu));
-        if(rw.length)baris.push({l:judul,n:rw.length,v:rw.reduce((a,r)=>a+(+r.v||0),0)});
         const cell=(s,col)=>{
           const a=paid[s.id+'|'+jn.id+'|'+col[0]];
-          if(!a)return `<td class="c-b"><span class="ifg-no" aria-label="Belum bayar">–</span></td>`;
+          if(!a)return w&&!pilih&&bisa[s.id]&&aktif?`<td class="c-b"><button type="button" class="ifg-no ifg-add" onclick="ifrBayar('${esc(s.id)}','${esc(jn.id)}','${col[0]}')" aria-label="${esc(s.n)} belum bayar ${col[1]}, tandai sudah bayar">–</button></td>`:`<td class="c-b"><span class="ifg-no" aria-label="Belum bayar">–</span></td>`;
           return `<td class="c-b">${a.map(r=>pilih?msChk(r.id):`<button type="button" class="ifg-ok" onclick="ifrInfo('${esc(r.id)}')" aria-label="${esc(s.n)} sudah bayar ${col[1]}"><i class="fa-solid fa-check" aria-hidden="true"></i></button>`).join('')}</td>`;
         };
         const sk=esc(jn.id+'-'+y);
         tabel+=`<h4 class="ifk-j">${esc(judul)}</h4><div class="tw ifg${smt?' ifg-s':''}" data-ifs="${sk}" onscroll="IFSX[this.dataset.ifs]=this.scrollLeft"><table class="keep"><thead><tr><th class="c-no">No</th><th class="c-nm">Nama santri</th>${cols.map(x=>`<th class="c-b">${x[1]}</th>`).join('')}</tr></thead><tbody>${tampil.map((s,i)=>`<tr><td class="c-no">${i+1}</td><td class="c-nm">${esc(s.n)}</td>${cols.map(x=>cell(s,x)).join('')}</tr>`).join('')}</tbody></table></div>`;
       });
     });
-    const total=baris.reduce((a,b)=>a+b.v,0),trx=baris.reduce((a,b)=>a+b.n,0);
-    return tabel+`<div class="ifk-tot"><table class="keep"><thead><tr><th>Total ${esc(k?'kelas '+k:'tanpa kelas')}</th><th>Bayar</th><th>Jumlah</th></tr></thead><tbody>${baris.map(b=>`<tr><td>${esc(b.l)}</td><td>${b.n}</td><td>${rpH(b.v)}</td></tr>`).join('')||'<tr><td colspan="3">Belum ada pembayaran.</td></tr>'}</tbody><tfoot><tr><td>Total</td><td>${trx}</td><td>${rpH(total)}</td></tr></tfoot></table></div>`;
+    const total=milik.reduce((a,r)=>a+(+r.v||0),0);
+    return tabel+`<div class="ifk-tot"><span>Total infaq ${esc(k?'kelas '+k:'tanpa kelas')}</span><b>${rpH(total)}</b></div>`;
   };
 
   const grup=IFKL.map((k,i)=>{
@@ -3350,7 +3361,7 @@ function ifForm(){
     `<label id="ifm-wl">Waktu pembayaran — centang semua yang dibayar sekaligus</label><div id="ifm-w" class="ifm-chips"></div>`+
     `<label>Kelas — bisa beberapa kelas sekaligus</label><div id="ifm-k" class="ifm-chips"></div>`+
     `<div id="ifm-list" style="margin-top:10px"></div>`+
-    `<label for="ifm-tb">Tanggal pembayaran (uang diterima)</label><input type="date" id="ifm-tb" class="in" value="${today()}" max="${today()}">`,
+
     [CANCEL,{t:'Tandai semua santri',c:'ghost',f:()=>ifmSemua()},{t:'Simpan',c:'pri',f:()=>ifmSimpan()}],false,true);
   ifmDraw();
 }
@@ -3403,12 +3414,10 @@ function ifmSimpan(){
   if(!IFM.k.length)return toast('Pilih minimal satu kelas','er');
   const items=[].slice.call(document.querySelectorAll('.ifm-c')).filter(e=>e.checked).map(e=>({s:e.dataset.s,bayar:true}));
   if(!items.length)return toast('Centang minimal satu santri','er');
-  const tb=$('ifm-tb').value;
-  if(!tb)return toast('Isi tanggal pembayaran','er');
-  const p={periode:IFM.p,jenis:IFM.j,waktu:IFM.w.slice(),kelas:IFM.k.slice(),tglBayar:tb,items:items};
+  const p={periode:IFM.p,jenis:IFM.j,kelas:IFM.k.slice(),items:items},ws=IFM.w.slice();
   S.ifp=IFM.p;S.ifj=IFM.j;S.ifw=IFM.w[0];S.ifk=IFM.k[0];   /* popup berikutnya memakai pilihan terakhir */
   closeM();
-  run('infaqSave',p,r=>{const i=(r&&r.info)||{};return 'Pembayaran massal disimpan ('+((i.n)||0)+' baru'+(i.dilewati?', '+i.dilewati+' sudah lunas dilewati':'')+')';},()=>{IFR=null;KASK='';MSEL=null;});
+  run('infaqSave',Object.assign(p,{waktu:ws}),r=>{const i=(r&&r.info)||{};return 'Pembayaran massal disimpan ('+((i.n)||0)+' baru'+(i.dilewati?', '+i.dilewati+' sudah lunas dilewati':'')+')';},()=>{IFR=null;KASK='';MSEL=null;});
 }
 
 /* ===== Lampiran opsional (Cashflow & Inventaris): berkas diunggah dulu ke Drive, lalu dirujuk saat disimpan ===== */
@@ -3497,11 +3506,48 @@ function attBox(dst){
 }
 
 /* Cashflow */
+/* Rekap setahun = gabungan rekap bulanan Januari s.d. Desember */
 function kasLoad(){
-  const k=S.kasb;KASK=k;KAS=null;
-  rpc('kasRekap',{bulan:k}).then(r=>{if(KASK===k){KAS=r.info;render(true);}}).catch(e=>toast(e.message,'er'));
+  const y=S.kasy;KASK=y;KAS=null;
+  const n=12;   /* termasuk bulan yang belum tiba: infaq bayar di muka tercatat di bulan tagihannya */
+  Promise.all(Array.from({length:n},(_,i)=>rpc('kasRekap',{bulan:y+'-'+String(i+1).padStart(2,'0')}))).then(a=>{
+    if(KASK!==y)return;
+    const d=a.map(r=>r.info||{}),sum=k=>d.reduce((t,x)=>t+(+x[k]||0),0);
+    KAS={saldoAwal:d[0].saldoAwal,saldoAkhir:d[n-1].saldoAkhir,masuk:sum('masuk'),keluar:sum('keluar'),rows:[].concat(...d.map(x=>x.rows||[]))};
+    render(true);
+  }).catch(e=>toast(e.message,'er'));
 }
-function kasBulan(v){if(!v)return;S.kasb=v;KASK='';LVN.kas=0;render(true);}
+function kasTahun(v){S.kasy=v;KASK='';LVN.kas=0;MSEL=null;render(true);}
+const kasBlnL=t=>'Bulan '+BLN[+String(t).slice(5,7)-1]+' '+String(t).slice(0,4);
+const kasWaktuL=w=>w.charAt(0)==='S'?'Semester '+(w.slice(-1)==='1'?'Ganjil ':'Genap ')+w.slice(2,6)+'/'+(+w.slice(2,6)+1):kasBlnL(w.slice(2));
+/* Pembayaran infaq tahun terpilih (menurut periode tagihan), digabung per kelas & bulan tagihan */
+let KGR=[];
+function kasInfaq(){
+  const m={};
+  ((IFR&&IFR.rw)||[]).forEach(r=>{
+    const tg=String(r.t);if(tg.slice(0,4)!==S.kasy)return;
+    const key=(r.k||'')+'|'+r.waktu,g=m[key]||(m[key]={k:r.k||'',w:String(r.waktu),t:'',v:0,a:[]});
+    g.v+=+r.v||0;g.a.push(r);g.t=tg;
+  });
+  return Object.values(m);
+}
+function kasNama(i){
+  const g=KGR[i];if(!g)return;
+  const a=g.a.slice().sort((x,y)=>String(x.n).localeCompare(String(y.n),'id'));
+  modal('Infaq '+(g.k?'Kelas '+g.k:'tanpa kelas'),
+    `<p class="mu" style="margin:0 0 8px">${esc(kasWaktuL(g.w))} · ${a.length} pembayaran</p>`+
+    a.map((r,n)=>`<div class="ksd"><span>${n+1}. ${esc(r.n)}<small>${esc(((IFR.jn||{})[r.j]||{}).n||'')}</small></span><b>${rpH(r.v)}</b></div>`).join('')+
+    `<div class="ksd"><b>Total</b><b>${rpH(g.v)}</b></div>`,[{t:'Tutup',c:'ghost',f:()=>closeM()}]);
+}
+function kasDetail(i){
+  const x=KAS.rows[i];if(!x)return;
+  const acts=[{t:'Tutup',c:'ghost',f:()=>closeM()}];
+  if(keuTulis()&&!x.otomatis)acts.push({t:'Hapus',c:'ghost',f:()=>kasHapus(i)},{t:'Ubah',c:'pri',f:()=>kasForm(i)});
+  const d=(l,v)=>`<div class="ksd"><span>${l}</span><b>${v}</b></div>`;
+  modal('Detail transaksi',
+    d('Keterangan',esc(x.ket))+d('Tanggal',esc(tglL(x.tanggal)))+d('Kategori',esc(x.kategori||'-'))+d(x.jenis==='masuk'?'Pemasukan':'Pengeluaran',rpH(x.jumlah))+
+    (x.lamp&&x.lamp.length?d('Lampiran',x.lamp.length+' berkas'):''),acts);
+}
 /* Mode halaman dari tab navigasi: kas = arus kas gabungan; kasmasuk = Pemasukan; kaskeluar = Pengeluaran.
    Tidak ada lagi tab di dalam Cashflow — Pemasukan & Pengeluaran naik jadi tab sendiri di sebelah Cashflow. */
 const kasMode=()=>S.tab==='bendahara'?(S.keu==='kasmasuk'?'masuk':S.keu==='kaskeluar'?'keluar':'arus'):S.tab==='kasmasuk'?'masuk':S.tab==='kaskeluar'?'keluar':'arus';
@@ -3511,9 +3557,9 @@ function kasOpen(k){
   go(ada?t:'kas');
 }
 /* rincian per kategori untuk satu jenis transaksi */
-function kasKat(j){
+function kasKat(j,rows){
   const m={};
-  KAS.rows.forEach(x=>{if(x.jenis!==j)return;const nm=String(x.kategori||'').trim()||'Lainnya',k=nm.toLowerCase();
+  rows.forEach(x=>{if(x.jenis!==j)return;const nm=String(x.kategori||'').trim()||'Lainnya',k=nm.toLowerCase();
     const g=m[k]||(m[k]={n:nm,v:0,c:0});g.v+=x.jumlah;g.c++;});
   const e=Object.keys(m).map(k=>m[k]).sort((a,b)=>b.v-a.v),tot=e.reduce((a,x)=>a+x.v,0);
   if(!e.length)return '';
@@ -3522,27 +3568,29 @@ function kasKat(j){
       return `<div class="ksk-r"><div class="ksk-t"><span class="dot" style="background:${c}"></span><span class="nm">${esc(x.n)}</span><span class="mu">${q<1?'<1':Math.round(q)}%</span><b>${rpH(x.v)}</b></div><div class="ksk-b"><i style="width:${Math.max(q,1.5).toFixed(1)}%;background:${c}"></i></div></div>`;}).join('')+`</div>`;
 }
 function vKas(){
-  if(!S.kasb)S.kasb=YM();
-  if(KASK!==S.kasb)kasLoad();
+  if(!S.kasy)S.kasy=YM().slice(0,4);
+  if(KASK!==S.kasy)kasLoad();
+  if(IFR===null&&!IFRB)ifrLoad();
   const w=keuTulis(),st=kasMode();
   const judul=st==='arus'?'Cashflow':st==='masuk'?'Pemasukan':'Pengeluaran';
   const add=st==='keluar'?'keluar':'masuk';
-  const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>${judul}</h2><div class="row">${w?'':'<span class="badge b-in">Hanya lihat</span>'}<input type="month" class="in" style="width:auto" aria-label="Bulan" value="${S.kasb}" onchange="kasBulan(this.value)">${w?ib('','kasAtur()','gear','Pengaturan kategori')+ibAdd("kasForm('','"+add+"')",'Tambah transaksi')+msBtn('kas'):''}</div></div>`;
-  if(!KAS)return head+`<div class="card">${lbar('Memuat cashflow…')}</div>`;
+  const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>${judul}</h2><div class="row">${w?'':'<span class="badge b-in">Hanya lihat</span>'}<select class="in" style="width:auto" aria-label="Tahun" onchange="kasTahun(this.value)">${Array.from(new Set(Array.from({length:6},(_,i)=>String(+YM().slice(0,4)-i)).concat(((IFR&&IFR.rw)||[]).map(r=>String(r.t).slice(0,4))))).sort().reverse().map(y=>`<option ${y===S.kasy?'selected':''}>${y}</option>`).join('')}</select>${w?ib('','kasAtur()','gear','Pengaturan kategori')+ibAdd("kasForm('','"+add+"')",'Tambah transaksi')+msBtn('kas'):''}</div></div>`;
+  if(!KAS||IFR===null)return head+`<div class="card">${lbar('Memuat cashflow…')}</div>`;
   const stat=a=>`<div class="stats">${a.map(x=>`<div class="stat ${x[2]}"><b style="font-size:1.1rem">${x[1]}</b><span>${x[0]}</span></div>`).join('')}</div>`;
-  const acts=(x,i)=>w&&!x.otomatis?ib('',`kasForm(${i})`,'edit','Ubah transaksi')+ib('del',`kasHapus(${i})`,'trash','Hapus transaksi'):'';
-  const sub=x=>esc(x.tanggal)+(x.kategori?' · '+esc(x.kategori):'')+(x.lamp&&x.lamp.length?' · '+x.lamp.length+' lampiran':'')+(x.otomatis?' · otomatis':'');
   const bar=MSEL&&MSEL.k==='kas'?`<div class="msbar" id="ms-bar">${msBarHtml()}</div>`:'';
-  if(st==='arus'){
-    const c=lvCut('kas',KAS.rows);
-    return head+stat([['Saldo awal',rpH(KAS.saldoAwal),''],['Pemasukan',rpH(KAS.masuk),'ok'],['Pengeluaran',rpH(KAS.keluar),'er'],['Saldo akhir',rpH(KAS.saldoAkhir),'']])+
-      bar+lwrap(c.rows.map((x,i)=>lcard({chk:msChk(x.id),t:esc(x.ket),s:sub(x),r:'<b>'+(x.jenis==='masuk'?'+ ':'− ')+rpH(x.jumlah)+'</b>',c:chip('Saldo',rpH(x.saldo)),a:acts(x,i)})),'Belum ada transaksi pada bulan ini.')+lvBtn('kas',c.more);
-  }
-  /* halaman Pemasukan / Pengeluaran: hanya satu jenis, terbaru di atas */
-  const masuk=st==='masuk',all=KAS.rows.map((x,i)=>[x,i]).filter(o=>o[0].jenis===st).reverse();
-  const c=lvCut('kas',all);
-  return head+stat([[masuk?'Total pemasukan':'Total pengeluaran',rpH(masuk?KAS.masuk:KAS.keluar),masuk?'ok':'er'],['Jumlah transaksi',String(all.length),'']])+kasKat(st)+
-    bar+lwrap(c.rows.map(o=>lcard({chk:msChk(o[0].id),t:esc(o[0].ket),s:sub(o[0]),r:'<b>'+rpH(o[0].jumlah)+'</b>',a:acts(o[0],o[1])})),masuk?'Belum ada pemasukan pada bulan ini.':'Belum ada pengeluaran pada bulan ini.')+lvBtn('kas',c.more);
+  /* data infaq tidak bisa dimuat: baris otomatis tetap tampil satu per satu */
+  const gab=!IFR.err,masuk=st==='masuk';
+  KGR=gab&&st!=='keluar'?kasInfaq():[];
+  const kartu=(a,b,v,klik,chk)=>`<div class="ksc">${chk||''}<button type="button" onclick="${klik}"><span><b>${a}</b><small>${b}</small></span><b>${v}</b></button></div>`;
+  const tanda=x=>st!=='arus'?'':x==='masuk'?'+ ':'− ';
+  const items=KGR.map((g,n)=>({t:g.t,h:kartu(esc('Infaq '+(g.k?'Kelas '+g.k:'tanpa kelas')),esc(kasWaktuL(g.w)),tanda('masuk')+rpH(g.v),`kasNama(${n})`)}))
+    .concat(KAS.rows.map((x,i)=>[x,i]).filter(([x])=>(st==='arus'||x.jenis===st)&&!(gab&&x.otomatis)).map(([x,i])=>
+      ({t:String(x.tanggal),h:kartu(esc(x.ket),esc(kasBlnL(x.tanggal)),tanda(x.jenis)+rpH(x.jumlah),`kasDetail(${i})`,x.otomatis?'':msChk(x.id))})))
+    .sort((a,b)=>b.t.localeCompare(a.t));
+  const c=lvCut('kas',items);
+  const atas=st==='arus'?stat([['Saldo awal',rpH(KAS.saldoAwal),''],['Pemasukan',rpH(KAS.masuk),'ok'],['Pengeluaran',rpH(KAS.keluar),'er'],['Saldo akhir',rpH(KAS.saldoAkhir),'']])
+    :stat([[masuk?'Total pemasukan':'Total pengeluaran',rpH(masuk?KAS.masuk:KAS.keluar),masuk?'ok':'er'],['Jumlah transaksi',String(items.length),'']])+kasKat(st,KAS.rows);
+  return head+atas+bar+lwrap(c.rows.map(o=>o.h),'Belum ada '+(st==='arus'?'transaksi':masuk?'pemasukan':'pengeluaran')+' pada tahun ini.')+lvBtn('kas',c.more);
 }
 function kasJenisGanti(){
   const e=$('ks-c');if(!e)return;
@@ -3564,7 +3612,7 @@ function kasForm(i,j){
       if(attCek('kas'))return;
       Object.assign(p,attPayload('kas'));
       closeM();attReset('kas');
-      run('kasSave',p,'Transaksi disimpan',()=>{KASK='';S.kasb=p.tanggal.slice(0,7);});
+      run('kasSave',p,'Transaksi disimpan',()=>{KASK='';S.kasy=p.tanggal.slice(0,4);});
     }}]);
   attInit('kas','att-kas',(x.lamp||[]).filter(f=>f&&f.id),x.id);
 }
@@ -6104,6 +6152,13 @@ body:not(.has-sb)::before{content:"";position:fixed;inset:0;z-index:-1;pointer-e
 .if-tg input:disabled{cursor:not-allowed}
 .if-tg span{font-size:.74rem;font-weight:700;padding:4px 12px;border-radius:99px;background:var(--t1);color:var(--mu)}
 .if-tg.on span{background:color-mix(in srgb,var(--ok) 15%,var(--card));color:var(--ok)}
+/* Cashflow: kartu dua baris yang bisa diklik */
+.ksc{display:flex;align-items:center;gap:10px}
+.ksc>button{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--bd);border-radius:14px;background:var(--card);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.ksc small,.ksd small{display:block;color:var(--mu);font-size:.76rem}
+.ksc>button>b{white-space:nowrap}
+.ksd{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--bd);font-size:.86rem}
+.ksd>b:last-child{text-align:right}
 /* Infaq: dropdown per kelas & kartu total */
 .ifk{border:1px solid var(--bd);border-radius:14px;margin-top:10px;overflow:hidden}
 .ifk-h{display:flex;align-items:center;gap:10px;width:100%;padding:14px;border:0;background:var(--card);color:inherit;font:inherit;text-align:left;cursor:pointer}
@@ -6111,12 +6166,8 @@ body:not(.has-sb)::before{content:"";position:fixed;inset:0;z-index:-1;pointer-e
 .ifk.on>.ifk-h{background:color-mix(in srgb,var(--pr) 8%,var(--card))}
 .ifk-b{padding:0 10px 12px}
 .ifk-j{margin:14px 0 8px;font-size:.88rem}
-.ifk-tot{margin-top:14px;border:1px solid var(--bd);border-radius:12px;overflow-x:auto;background:var(--card)}
-.ifk-tot table{width:100%;border-collapse:collapse;font-size:.82rem}
-.ifk-tot th,.ifk-tot td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--bd)}
-.ifk-tot th{background:color-mix(in srgb,var(--pr) 8%,var(--card))}
-.ifk-tot th+th,.ifk-tot td+td{text-align:right;white-space:nowrap}
-.ifk-tot tfoot td{font-weight:700;border-bottom:0;color:var(--ok)}
+.ifk-tot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;padding:12px;border:1px solid var(--bd);border-radius:12px;background:var(--card);font-size:.86rem}
+.ifk-tot b{white-space:nowrap;color:var(--ok)}
 /* Infaq: tabel histori, kolom No & Nama menempel, kolom bulan digulir */
 .ifg{border:1px solid var(--bd);overscroll-behavior-x:contain}
 .ifg table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
@@ -6129,6 +6180,7 @@ body:not(.has-sb)::before{content:"";position:fixed;inset:0;z-index:-1;pointer-e
 .ifg table th,.ifg table th.c-no,.ifg table th.c-nm{background:color-mix(in srgb,var(--pr) 8%,var(--card))}
 .ifg-ok{width:32px;height:32px;border:0;border-radius:8px;cursor:pointer;color:var(--ok);background:color-mix(in srgb,var(--ok) 15%,var(--card))}
 .ifg-no{color:var(--mu);opacity:.5}
+.ifg-add{width:32px;height:32px;padding:0;border:1px dashed var(--bd);border-radius:8px;background:transparent;font:inherit;cursor:pointer;opacity:.8}
 </style>
 <style id="theme-user">
 /* ===== Tampilan & Warna (tema tersimpan di server, berlaku semua perangkat) =====
