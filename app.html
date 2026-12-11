@@ -2507,7 +2507,7 @@ const isPAAdm=()=>S.user.r==='ADMIN'||S.user.r==='KURIKULUM';
 /* ===== Hapus massal (klik Pilih -> centang -> Hapus) & daftar panjang bertahap ===== */
 let MSEL=null;               /* sesi pilih-hapus aktif: {k:'infaq'|'kas'|'inv'|'log', ids:{}} */
 const LV0=60;let LVN={};     /* banyak baris yang sudah ditampilkan per daftar (lancar di HP low-spec) */
-function msReset(){attReset('kas');attReset('inv');S.dt='';S.fus='';S.xg='';S.fxm='';S.fku='';absReset();S.am='';S.ami='';S.ak='';S.at='isi';S.amd='';S.arm='';S.ae='';S.aet='isi';S.aed='';S.aerm='';S.akc='';S.akb='';AKP=null;AKPB=false;AKPM='';AKSP=null;AKSPB=false;AKSPM='';AKSPK='';AN={};ANB='';ANE='';MSEL=null;LVN={};}
+function msReset(){attReset('kas');attReset('inv');S.dt='';S.fus='';S.xg='';S.fxm='';S.fku='';absReset();S.am='';S.ami='';S.ak='';S.at='isi';S.amd='';S.arm='';S.ae='';S.aet='isi';S.aed='';S.aerm='';S.ifro=null;S.ifrq='';S.akc='';S.akb='';AKP=null;AKPB=false;AKPM='';AKSP=null;AKSPB=false;AKSPM='';AKSPK='';AN={};ANB='';ANE='';MSEL=null;LVN={};}
 function msMulai(k){MSEL={k:k,ids:{}};render(true);}
 function msBatal(){MSEL=null;render(true);}
 const msCount=()=>MSEL?Object.keys(MSEL.ids).length:0;
@@ -3187,10 +3187,18 @@ function ifrLoad(){
   rpc('infaqRiwayat',{}).then(r=>{IFRB=false;IFR=r.info||{rw:[],jn:{}};render(true);})
     .catch(e=>{IFRB=false;IFR={err:e.message,rw:[],jn:{}};render(true);toast(e.message,'er');});
 }
-let IFSX=0;   /* posisi gulir tabel dipertahankan saat render ulang */
+let IFSX={};   /* posisi gulir tiap tabel dipertahankan saat render ulang */
 function ifrMsClear(){if(MSEL&&MSEL.k==='infaq')MSEL.ids={};}   /* cegah menghapus data yang tersembunyi */
-function ifrSet(w,v){S[w]=v||'';if(w==='ifrj'){S.ifry='';IFSX=0;}ifrMsClear();LVN.infaq=0;render(true);}
-function ifrCari(v){clearTimeout(IFRQ);IFRQ=setTimeout(()=>{S.ifrq=v;ifrMsClear();LVN.infaq=0;render(true);},300);}
+function ifrCari(v){clearTimeout(IFRQ);IFRQ=setTimeout(()=>{
+  S.ifrq=v;S.ifrauto=1;ifrMsClear();render(true);
+  const e=$('ifr-q');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}
+},300);}
+/* Dropdown kelas: hanya satu yang terbuka */
+function ifrBuka(i){
+  const k=IFKL[i];S.ifro=S.ifro===k?null:k;IFSX={};ifrMsClear();render(true);
+  const e=$('ifk-'+i);if(e){e.focus({preventScroll:true});if(S.ifro===k)e.scrollIntoView({block:'nearest'});}
+}
+let IFKL=[];
 /* label waktu pembayaran dari kunci 'B:yyyy-MM' / 'S:yyyy-1|2' */
 const ifrWaktuL=w=>{const s=String(w||'');return s.length>=7?ifWaktuL(s.slice(0,1)==='B'?'bulan':'semester',s.slice(2)):s||'-';};
 function ifrEdit(id){
@@ -3223,10 +3231,10 @@ function ifrInfo(id){
   modal('Detail pembayaran',
     `<p style="margin:0 0 6px"><b>${esc(r.n)}</b> · Kelas ${esc(r.k||'-')}</p><p class="mu" style="margin:0">${esc(j.n||'(jenis dihapus)')} · ${esc(ifrWaktuL(r.waktu))}<br>${rpH(r.v)}, dibayar ${esc(tglL(r.t))}${r.o&&r.o!=='-'?'<br>Dicatat '+esc(r.o):''}</p>`,acts);
 }
-/* Tabel histori: satu jenis infaq per tampilan. Bulanan = Jan–Des, semesteran = Ganjil/Genap */
+/* Histori dikelompokkan per kelas (dropdown). Di dalamnya satu tabel per jenis infaq & tahun, ditutup kartu total kelas */
 function vInfaq(){
   const w=keuTulis();
-  if(S.ifrj===undefined){S.ifrj='';S.ifry='';S.ifrk='';S.ifrq='';}
+  if(S.ifrq===undefined)S.ifrq='';
   const head=`<div class="bt" style="flex-wrap:wrap;margin:12px 0"><h2>Infaq</h2>${w?`<div class="row">${ib('','ifAturM()','gear','Pengaturan infaq')}${ibAdd('ifForm()','Tambah infaq')}${msBtn('infaq')}</div>`:''}</div>`;
   if(IFR===null&&!IFRB)ifrLoad();
   if(IFR===null)return head+`<div class="card mt">${lbar('Memuat riwayat infaq…')}</div>`;
@@ -3235,42 +3243,52 @@ function vInfaq(){
   const jns=(HE.ij||[]).slice().sort((a,b)=>(a.p==='bulan'?0:1)-(b.p==='bulan'?0:1));
   all.forEach(r=>{if(!jns.some(j=>j.id===r.j))jns.push({id:r.j,n:((IFR.jn||{})[r.j]||{}).n||'(jenis dihapus)',p:String(r.waktu).charAt(0)==='S'?'semester':'bulan'});});
   if(!jns.length)return head+`<div class="card mt"><div class="note">Belum ada jenis infaq.${w?' Buat dulu lewat ikon pengaturan.':''}</div></div>`;
-  if(!jns.some(j=>j.id===S.ifrj))S.ifrj=jns[0].id;
-  const jn=jns.find(j=>j.id===S.ifrj),smt=jn.p==='semester';
-  const byJ=all.filter(r=>r.j===jn.id);
-  const now=smt?ifSemNow().slice(0,4):YM().slice(0,4);
-  const yrs=Array.from(new Set(byJ.map(r=>String(r.waktu).slice(2,6)).concat(now))).sort().reverse();
-  if(yrs.indexOf(S.ifry)<0)S.ifry=now;
-  const y=S.ifry;
-  const cols=smt?[['S:'+y+'-1','Ganjil'],['S:'+y+'-2','Genap']]:BLN3.map((l,i)=>['B:'+y+'-'+String(i+1).padStart(2,'0'),l]);
-  const keys=cols.map(c=>c[0]),paid={},sw={};
+  const sw={},sidOf=r=>r.sid||('x:'+r.n+'|'+r.k),paid={};
   SW.forEach(s=>{sw[s.id]={id:s.id,n:s.n,k:s.k};});
-  const inY=byJ.filter(r=>keys.indexOf(r.waktu)>=0);
-  const sidOf=r=>r.sid||('x:'+r.n+'|'+r.k);
-  inY.forEach(r=>{const id=sidOf(r);if(!sw[id])sw[id]={id,n:r.n,k:r.k};(paid[id+'|'+r.waktu]=paid[id+'|'+r.waktu]||[]).push(r);});
+  all.forEach(r=>{const id=sidOf(r);if(!sw[id])sw[id]={id,n:r.n,k:r.k};const key=id+'|'+r.j+'|'+r.waktu;(paid[key]=paid[key]||[]).push(r);});
+  const kelas={};
+  Object.values(sw).forEach(s=>{(kelas[s.k||'']=kelas[s.k||'']||[]).push(s);});
   const q=String(S.ifrq||'').trim().toLowerCase();
-  const list=Object.values(sw).filter(s=>(!S.ifrk||s.k===S.ifrk)&&(!q||String(s.n).toLowerCase().indexOf(q)>=0))
-    .sort((a,b)=>String(a.k||'').localeCompare(String(b.k||''),'id',{numeric:true})||String(a.n).localeCompare(String(b.n),'id'));
-  const shown={};list.forEach(s=>{shown[s.id]=1;});
-  const rw=inY.filter(r=>shown[sidOf(r)]);
-  const tot=rw.reduce((a,r)=>a+(+r.v||0),0),byr=new Set(rw.map(sidOf)).size;
-  const cards=`<div class="stats">${[['Terkumpul',rpH(tot),'ok'],['Pembayaran',rw.length,''],['Santri bayar',byr+' / '+list.length,'']].map(([l,v,k])=>`<div class="stat ${k}"><b>${v}</b><span>${l}</span></div>`).join('')}</div>`;
-  const filters=`<div class="row" style="flex-wrap:wrap;gap:8px">`+
-    `<select class="in" aria-label="Jenis infaq" style="width:auto" onchange="ifrSet('ifrj',this.value)">${jns.map(j=>`<option value="${esc(j.id)}" ${jn.id===j.id?'selected':''}>${esc(j.n)} · ${esc(IFP[j.p]||'')}</option>`).join('')}</select>`+
-    `<select class="in" aria-label="Tahun" style="width:auto" onchange="ifrSet('ifry',this.value)">${yrs.map(v=>`<option value="${esc(v)}" ${v===y?'selected':''}>${smt?esc(v)+'/'+(+v+1):esc(v)}</option>`).join('')}</select>`+
-    `<select class="in" aria-label="Kelas" style="width:auto" onchange="ifrSet('ifrk',this.value)"><option value="">Semua kelas</option>${ifKelas().map(k=>`<option ${S.ifrk===k?'selected':''}>${esc(k)}</option>`).join('')}</select>`+
-    `<input class="in" style="width:auto;flex:1;min-width:150px" aria-label="Cari nama santri" placeholder="Cari nama santri…" value="${esc(S.ifrq||'')}" oninput="ifrCari(this.value)"></div>`;
-  const c=lvCut('infaq',list),pilih=MSEL&&MSEL.k==='infaq';
-  const bar=pilih?`<div class="msbar" id="ms-bar">${msBarHtml()}</div>`:'';
-  const cell=(s,col)=>{
-    const a=paid[s.id+'|'+col[0]];
-    if(!a)return `<td class="c-b"><span class="ifg-no" aria-label="Belum bayar">–</span></td>`;
-    return `<td class="c-b">${a.map(r=>pilih?msChk(r.id):`<button type="button" class="ifg-ok" onclick="ifrInfo('${esc(r.id)}')" aria-label="${esc(s.n)} sudah bayar ${col[1]}"><i class="fa-solid fa-check" aria-hidden="true"></i></button>`).join('')}</td>`;
+  const cocok=s=>!q||String(s.n).toLowerCase().indexOf(q)>=0;
+  IFKL=Object.keys(kelas).sort((a,b)=>a.localeCompare(b,'id',{numeric:true})).filter(k=>kelas[k].some(cocok));
+  /* setelah mencari: buka kelas pertama yang cocok; pencarian dikosongkan: tutup semua */
+  if(S.ifrauto){S.ifrauto=0;if(!q)S.ifro=null;else if(IFKL.indexOf(S.ifro)<0)S.ifro=IFKL.length?IFKL[0]:null;}
+  const pilih=MSEL&&MSEL.k==='infaq';
+
+  const isi=k=>{
+    const anggota=kelas[k].slice().sort((a,b)=>String(a.n).localeCompare(String(b.n),'id'));
+    const tampil=anggota.filter(cocok),ids={};anggota.forEach(s=>{ids[s.id]=1;});
+    const milik=all.filter(r=>ids[sidOf(r)]);
+    const baris=[];let tabel='';
+    jns.forEach(jn=>{
+      const smt=jn.p==='semester',now=(smt?ifSemNow():YM()).slice(0,4);
+      const byJ=milik.filter(r=>r.j===jn.id);
+      Array.from(new Set(byJ.map(r=>String(r.waktu).slice(2,6)).concat(now))).sort().reverse().forEach(y=>{
+        const cols=smt?[['S:'+y+'-1','Ganjil'],['S:'+y+'-2','Genap']]:BLN3.map((l,i)=>['B:'+y+'-'+String(i+1).padStart(2,'0'),l]);
+        const judul=jn.n+' · '+(smt?y+'/'+(+y+1):y);
+        const rw=byJ.filter(r=>cols.some(c=>c[0]===r.waktu));
+        if(rw.length)baris.push({l:judul,n:rw.length,v:rw.reduce((a,r)=>a+(+r.v||0),0)});
+        const cell=(s,col)=>{
+          const a=paid[s.id+'|'+jn.id+'|'+col[0]];
+          if(!a)return `<td class="c-b"><span class="ifg-no" aria-label="Belum bayar">–</span></td>`;
+          return `<td class="c-b">${a.map(r=>pilih?msChk(r.id):`<button type="button" class="ifg-ok" onclick="ifrInfo('${esc(r.id)}')" aria-label="${esc(s.n)} sudah bayar ${col[1]}"><i class="fa-solid fa-check" aria-hidden="true"></i></button>`).join('')}</td>`;
+        };
+        const sk=esc(jn.id+'-'+y);
+        tabel+=`<h4 class="ifk-j">${esc(judul)}</h4><div class="tw ifg${smt?' ifg-s':''}" data-ifs="${sk}" onscroll="IFSX[this.dataset.ifs]=this.scrollLeft"><table class="keep"><thead><tr><th class="c-no">No</th><th class="c-nm">Nama santri</th>${cols.map(x=>`<th class="c-b">${x[1]}</th>`).join('')}</tr></thead><tbody>${tampil.map((s,i)=>`<tr><td class="c-no">${i+1}</td><td class="c-nm">${esc(s.n)}</td>${cols.map(x=>cell(s,x)).join('')}</tr>`).join('')}</tbody></table></div>`;
+      });
+    });
+    const total=baris.reduce((a,b)=>a+b.v,0),trx=baris.reduce((a,b)=>a+b.n,0);
+    return tabel+`<div class="ifk-tot"><table class="keep"><thead><tr><th>Total ${esc(k?'kelas '+k:'tanpa kelas')}</th><th>Bayar</th><th>Jumlah</th></tr></thead><tbody>${baris.map(b=>`<tr><td>${esc(b.l)}</td><td>${b.n}</td><td>${rpH(b.v)}</td></tr>`).join('')||'<tr><td colspan="3">Belum ada pembayaran.</td></tr>'}</tbody><tfoot><tr><td>Total</td><td>${trx}</td><td>${rpH(total)}</td></tr></tfoot></table></div>`;
   };
-  const tbl=c.rows.length?`<div class="tw ifg${smt?' ifg-s':''}" id="ifg" onscroll="IFSX=this.scrollLeft"><table class="keep"><thead><tr><th class="c-no">No</th><th class="c-nm">Nama santri</th>${cols.map(x=>`<th class="c-b">${x[1]}</th>`).join('')}</tr></thead><tbody>${c.rows.map((s,i)=>`<tr><td class="c-no">${i+1}</td><td class="c-nm">${esc(s.n)}<small>Kelas ${esc(s.k||'-')}</small></td>${cols.map(x=>cell(s,x)).join('')}</tr>`).join('')}</tbody></table></div>`
-    :`<div class="note">Tidak ada santri pada pilihan ini.</div>`;
-  setTimeout(()=>{const e=$('ifg');if(e)e.scrollLeft=IFSX;},0);
-  return head+`<div class="card mt">${cards}<div style="margin:12px 0">${filters}</div>${bar}${tbl}${lvBtn('infaq',c.more)}</div>`;
+
+  const grup=IFKL.map((k,i)=>{
+    const buka=S.ifro===k;
+    return `<div class="ifk${buka?' on':''}"><button type="button" class="ifk-h" id="ifk-${i}" aria-expanded="${buka}" onclick="ifrBuka(${i})"><b>${esc(k?'Kelas '+k:'Tanpa kelas')}</b><span>${kelas[k].length} santri</span><i class="fa-solid fa-chevron-${buka?'up':'down'}" aria-hidden="true"></i></button>${buka?`<div class="ifk-b">${isi(k)}</div>`:''}</div>`;
+  }).join('')||`<div class="note">Tidak ada santri yang cocok.</div>`;
+  const cari=`<input id="ifr-q" class="in" style="margin-bottom:12px" aria-label="Cari nama santri" placeholder="Cari nama santri…" value="${esc(S.ifrq)}" oninput="ifrCari(this.value)">`;
+  const bar=pilih?`<div class="msbar" id="ms-bar">${msBarHtml()}</div>`:'';
+  setTimeout(()=>{document.querySelectorAll('[data-ifs]').forEach(e=>{e.scrollLeft=IFSX[e.dataset.ifs]||0;});},0);
+  return head+`<div class="card mt">${cari}${bar}${grup}</div>`;
 }
 
 /* --- Popup Pengaturan infaq (muncul saat ikon pengaturan di seberang judul Infaq diklik):
@@ -3832,7 +3850,7 @@ function vBendahara(){
   S.keu=subOf('bendahara',S.keu);
   return subBar('bendahara',S.keu,'keuGo')+(S.keu==='infaq'?vInfaq():vKas());
 }
-const keuGo=k=>{S.keu=k;KASK='';render(true);};
+const keuGo=k=>{S.keu=k;KASK='';S.ifro=null;S.ifrq='';render(true);};
 function vMaster(){
   S.mst=subOf('master',S.mst);
   return subBar('master',S.mst,'mstGo')+(S.mst==='user'?aUser():S.mst==='santri'?aNilaiSw():S.mst==='kelas'?aKelasTab():S.mst==='periode'?aPeriode():vKepengurusan(true));
@@ -6086,6 +6104,19 @@ body:not(.has-sb)::before{content:"";position:fixed;inset:0;z-index:-1;pointer-e
 .if-tg input:disabled{cursor:not-allowed}
 .if-tg span{font-size:.74rem;font-weight:700;padding:4px 12px;border-radius:99px;background:var(--t1);color:var(--mu)}
 .if-tg.on span{background:color-mix(in srgb,var(--ok) 15%,var(--card));color:var(--ok)}
+/* Infaq: dropdown per kelas & kartu total */
+.ifk{border:1px solid var(--bd);border-radius:14px;margin-top:10px;overflow:hidden}
+.ifk-h{display:flex;align-items:center;gap:10px;width:100%;padding:14px;border:0;background:var(--card);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.ifk-h span{margin-left:auto;color:var(--mu);font-size:.78rem}
+.ifk.on>.ifk-h{background:color-mix(in srgb,var(--pr) 8%,var(--card))}
+.ifk-b{padding:0 10px 12px}
+.ifk-j{margin:14px 0 8px;font-size:.88rem}
+.ifk-tot{margin-top:14px;border:1px solid var(--bd);border-radius:12px;overflow-x:auto;background:var(--card)}
+.ifk-tot table{width:100%;border-collapse:collapse;font-size:.82rem}
+.ifk-tot th,.ifk-tot td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--bd)}
+.ifk-tot th{background:color-mix(in srgb,var(--pr) 8%,var(--card))}
+.ifk-tot th+th,.ifk-tot td+td{text-align:right;white-space:nowrap}
+.ifk-tot tfoot td{font-weight:700;border-bottom:0;color:var(--ok)}
 /* Infaq: tabel histori, kolom No & Nama menempel, kolom bulan digulir */
 .ifg{border:1px solid var(--bd);overscroll-behavior-x:contain}
 .ifg table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
